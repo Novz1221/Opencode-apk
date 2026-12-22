@@ -57,6 +57,7 @@ class MainActivity : Activity() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var firstPageLoaded = false
+    private var pageError = false
     private var destroyed = false
     private var lastLog = ""
 
@@ -196,7 +197,7 @@ class MainActivity : Activity() {
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
-                if (!firstPageLoaded) {
+                if (!firstPageLoaded && !pageError) {
                     firstPageLoaded = true
                     hideLoading()
                 }
@@ -204,6 +205,7 @@ class MainActivity : Activity() {
 
             override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                 if (request?.isForMainFrame == true && !destroyed) {
+                    pageError = true
                     showSetup(
                         "Gagal memuat WebUI",
                         "Tidak dapat membuka ${Prefs.baseUrl(this@MainActivity)}.\n\n${error?.description ?: "Server tidak merespons"}\n\n" +
@@ -325,6 +327,7 @@ class MainActivity : Activity() {
     private fun startRuntime() {
         if (destroyed) return
         firstPageLoaded = false
+        pageError = false
         lastLog = ""
         showLoading("Menyiapkan runtime OpenCode…")
         ioExecutor.execute {
@@ -376,10 +379,14 @@ class MainActivity : Activity() {
     private fun loadWebUi() {
         if (destroyed) return
         firstPageLoaded = false
+        pageError = false
         showLoading("Memuat antarmuka Web OpenCode…")
         web.setHttpAuthUsernamePassword(serverHost, "Secure Area", "opencode", serverPassword)
+        web.setHttpAuthUsernamePassword(serverHost, "", "opencode", serverPassword)
         maybeStartMonitor()
-        web.loadUrl("http://${serverHost}:${serverPort}/")
+        // Embed Basic auth in the URL so Chromium sends Authorization on the very
+        // first request and all subresources (avoids 401 / ERR_HTTP_RESPONSE_CODE_FAILURE).
+        web.loadUrl("http://opencode:${Uri.encode(serverPassword)}@${serverHost}:${serverPort}/")
         mainHandler.postDelayed({
             if (!destroyed && !firstPageLoaded) {
                 showSetup(
