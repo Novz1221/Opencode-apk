@@ -3,13 +3,13 @@
 > Aplikasi Android **mandiri** untuk [OpenCode](https://opencode.ai): Bundel Bun + OpenCode langsung di dalam satu APK, UI chat native bergaya WebUI OpenCode, **tanpa Termux dan tanpa WebView**.
 > Bukan produk resmi dari tim OpenCode dan tidak berafiliasi dengan mereka.
 
-Install → buka → tempel API key → langsung ngobrol dengan OpenCode. Ringan saat dipakai (tanpa render JS/WebView), notifikasi muncul saat tugas selesai.
+Install → buka → langsung masuk chat memakai Connect / provider bawaan OpenCode (tanpa menu awal isi API key). API key custom bisa diisi nanti lewat ⚙ kalau mau pakai provider OpenAI-compatible. Ringan saat dipakai (tanpa render JS/WebView), notifikasi muncul saat tugas selesai.
 
 ## Fitur
 
 - **Satu APK, tanpa Termux**: runtime `bun` v1.5.0 + `opencode` v2.6.7 (sudah dipangkas dari file desktop/platform lain) + library ICU dibundel di aset, diekstrak sekali ke penyimpanan aplikasi pada peluncuran pertama. Tidak butuh izin `RUN_COMMAND`, `allow-external-apps`, atau *Draw over other apps*.
 - **UI chat native bergaya OpenCode WebUI**: tema gelap, sidebar sesi (＋ sesi baru, tahan-lama untuk hapus), bubble pesan user/asisten, indikator *"OpenCode sedang bekerja…"*, chip model & connect mode, input multi-baris. Tanpa WebView → hemat RAM/CPU/baterai.
-- **Onboarding ramah pemula**: cukup isi API key + Base URL (default Xingchi API) dan pilih Connect Mode; konfigurasi `opencode.json` dibuat otomatis di penyimpanan privat aplikasi. API key **tidak pernah** masuk ke repo.
+- **Tanpa setup awal**: langsung masuk chat; tombol **Connect OpenCode** di ⚙ menjalankan `opencode auth login` untuk login/Connect bawaan OpenCode. Field API key & Base URL di ⚙ bersifat opsional (kosong = pakai Connect/default OpenCode), dan **tidak pernah** masuk ke repo.
 - **Connect Mode Low / Medium / High** — preset model + timeout + batas output:
   | Mode | Model default | Timeout penuh | Header timeout | Output tool |
   | --- | --- | --- | --- | --- |

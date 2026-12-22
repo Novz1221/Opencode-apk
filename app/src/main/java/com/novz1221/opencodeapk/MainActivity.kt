@@ -34,7 +34,6 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.novz1221.opencodeapk.Prefs.autoStart
 import com.novz1221.opencodeapk.Prefs.notificationsEnabled
-import com.novz1221.opencodeapk.Prefs.onboardingDone
 import com.novz1221.opencodeapk.Prefs.serverPassword
 import com.novz1221.opencodeapk.Prefs.serverPort
 import com.novz1221.opencodeapk.Ui.style
@@ -83,11 +82,6 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!onboardingDone) {
-            startActivity(Intent(this, OnboardingActivity::class.java))
-            finish()
-            return
-        }
         buildUi()
         requestNotificationPermission()
         startRuntime()

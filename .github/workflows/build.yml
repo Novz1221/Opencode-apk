@@ -51,32 +51,50 @@ jobs:
           BASE="https://packages.termux.org/apt/termux-main"
           WORK="$RUNNER_TEMP/ocruntime"
           ASSETS="$GITHUB_WORKSPACE/app/src/main/assets"
-          mkdir -p "$WORK" "$ASSETS/runtime/lib"
+          JL="$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$WORK" "$JL"
 
-          curl -fsSL "$BASE/pool/main/b/bun/bun_1.5.0_aarch64.deb" -o "$WORK/bun.deb"
+          # Prefer official static Android Bun (avoids external ICU libs).
+          USE_TERMUX_BUN=1
+          if curl -fsSL --retry 2 "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-aarch64-android.zip" -o "$WORK/bun-official.zip"; then
+            unzip -q -o "$WORK/bun-official.zip" -d "$WORK/official"
+            BUN_BIN=$(find "$WORK/official" -type f -name bun | head -1)
+            NEEDED=$(readelf -d "$BUN_BIN" 2>/dev/null | grep NEEDED || true)
+            echo "Official Bun NEEDED: $NEEDED"
+            if [ -n "$BUN_BIN" ] && ! echo "$NEEDED" | grep -qE 'libicu|libc\+\+'; then
+              cp "$BUN_BIN" "$JL/libbun.so"
+              USE_TERMUX_BUN=0
+            fi
+          fi
+
+          if [ "$USE_TERMUX_BUN" = "1" ]; then
+            curl -fsSL "$BASE/pool/main/b/bun/bun_1.5.0_aarch64.deb" -o "$WORK/bun.deb"
+            curl -fsSL "$BASE/pool/main/libi/libicu/libicu_79.1_aarch64.deb" -o "$WORK/icu.deb"
+            curl -fsSL "$BASE/pool/main/libc/libc++/libc++_30_aarch64.deb" -o "$WORK/libcxx.deb"
+          fi
           curl -fsSL "$BASE/pool/main/o/opencode/opencode_2.6.7_aarch64.deb" -o "$WORK/opencode.deb"
-          curl -fsSL "$BASE/pool/main/libi/libicu/libicu_79.1_aarch64.deb" -o "$WORK/icu.deb"
-          curl -fsSL "$BASE/pool/main/libc/libc++/libc++_30_aarch64.deb" -o "$WORK/libcxx.deb"
 
           for f in "$WORK"/*.deb; do
             dpkg-deb -x "$f" "$WORK/root"
           done
           PREFIX="$WORK/root/data/data/com.termux/files/usr"
 
-          cp "$PREFIX/bin/bun" "$ASSETS/runtime/bun"
-          chmod 755 "$ASSETS/runtime/bun"
-
-          # Shared libraries needed by Bun on Android (ICU + libc++).
-          for f in "$PREFIX"/lib/libicu*.so.79.1 "$PREFIX"/lib/libc++*.so*; do
-            [ -f "$f" ] || continue
-            cp "$f" "$ASSETS/runtime/lib/"
-          done
-          for f in "$ASSETS/runtime/lib"/libicu*.so.79.1; do
-            base=$(basename "$f")
-            alias="${base%.1}"
-            cp "$f" "$ASSETS/runtime/lib/$alias"
-          done
-          ls -lh "$ASSETS/runtime" "$ASSETS/runtime/lib"
+          if [ "$USE_TERMUX_BUN" = "1" ]; then
+            cp "$PREFIX/bin/bun" "$JL/libbun.so"
+            for f in "$PREFIX"/lib/libicu*.so.79.1 "$PREFIX"/lib/libc++*.so*; do
+              [ -f "$f" ] || continue
+              cp "$f" "$JL/"
+            done
+            for f in "$JL"/libicu*.so.79.1; do
+              [ -f "$f" ] || continue
+              cp "$f" "${f%.1}"
+            done
+            echo "Using Termux Bun + ICU libs"
+          else
+            echo "Using official static Bun"
+          fi
+          chmod 755 "$JL"/*
+          ls -lh "$JL"
 
           # Prune desktop/foreign-platform files from the OpenCode bundle.
           OC="$WORK/opencode_files"
@@ -141,18 +159,20 @@ jobs:
 
       - name: Prepare artifact
         run: |
+          echo "--- APK native libs ---"
+          unzip -l app/build/outputs/apk/release/app-release.apk | grep 'lib/arm64-v8a/' || true
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Opencode-apk-v2.0.0.apk
-          ls -lh dist/Opencode-apk-v2.0.0.apk
-          sha256sum dist/Opencode-apk-v2.0.0.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Opencode-apk-v2.0.1.apk
+          ls -lh dist/Opencode-apk-v2.0.1.apk
+          sha256sum dist/Opencode-apk-v2.0.1.apk
 
       - name: Upload APK to Pixeldrain
         env:
           PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
         run: |
           RESP=$(curl -fsS -u ":$PIXELDRAIN_API_KEY" \
-            -T dist/Opencode-apk-v2.0.0.apk \
-            "https://pixeldrain.com/api/file/Opencode-apk-v2.0.0.apk")
+            -T dist/Opencode-apk-v2.0.1.apk \
+            "https://pixeldrain.com/api/file/Opencode-apk-v2.0.1.apk")
           echo "$RESP"
           ID=$(printf '%s' "$RESP" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
           echo "PIXELDRAIN_URL=https://pixeldrain.com/u/$ID" >> "$GITHUB_ENV"
@@ -164,12 +184,12 @@ jobs:
             echo "## OpenCode APK mandiri siap 🚀"
             echo ""
             echo "- **Pixeldrain:** $PIXELDRAIN_URL"
-            echo "- **File:** \`Opencode-apk-v2.0.0.apk\`"
+            echo "- **File:** \`Opencode-apk-v2.0.1.apk\`"
             echo "- **File ID:** \`$PIXELDRAIN_ID\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Attach APK to workflow run
         uses: actions/upload-artifact@v4
         with:
-          name: Opencode-apk-v2.0.0
-          path: dist/Opencode-apk-v2.0.0.apk
+          name: Opencode-apk-v2.0.1
+          path: dist/Opencode-apk-v2.0.1.apk

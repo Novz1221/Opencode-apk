@@ -24,7 +24,6 @@ import com.novz1221.opencodeapk.Prefs.apiKey
 import com.novz1221.opencodeapk.Prefs.baseURL
 import com.novz1221.opencodeapk.Prefs.connectMode
 import com.novz1221.opencodeapk.Prefs.notificationsEnabled
-import com.novz1221.opencodeapk.Prefs.onboardingDone
 import com.novz1221.opencodeapk.Prefs.selectedModel
 import com.novz1221.opencodeapk.Prefs.serverPort
 import com.novz1221.opencodeapk.Ui.compact
@@ -129,6 +128,7 @@ class SettingsActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(this@SettingsActivity, 6) }
         }
+        root.addView(note("Opsional — kosongkan untuk memakai Connect / provider bawaan OpenCode"))
         root.addView(note("Base URL (OpenAI-compatible)"))
         root.addView(urlEdit)
         root.addView(note("API Key — tersimpan hanya di perangkat ini"))
@@ -183,14 +183,7 @@ class SettingsActivity : Activity() {
             gravity = Gravity.START
         }
         toolsRow.addView(compact(this, "Tes Koneksi").apply { setOnClickListener { testConnection() } })
-        toolsRow.addView(compact(this, "Ulangi Panduan").apply {
-            setOnClickListener {
-                onboardingDone = false
-                RuntimeManager.stopServer()
-                startActivity(Intent(this@SettingsActivity, OnboardingActivity::class.java))
-                finish()
-            }
-        })
+        toolsRow.addView(compact(this, "Connect OpenCode").apply { setOnClickListener { runConnect() } })
         root.addView(toolsRow)
 
         scroll.addView(root)
@@ -253,6 +246,32 @@ class SettingsActivity : Activity() {
         statusText.text = "Konfigurasi disimpan. Menyalakan ulang OpenCode…"
         setResult(RESULT_OK)
         finish()
+    }
+
+    private fun runConnect() {
+        statusText.text = "Menjalankan Connect (opencode auth login)…"
+        Thread {
+            val output = runCatching { RuntimeManager.authLogin(this) }
+                .getOrDefault("Gagal menjalankan auth login.")
+            runOnUiThread {
+                statusText.text = "Output Connect:"
+                val url = Regex("https?://[^\\s\\]\\)]+").find(output)?.value
+                val dialog = android.app.AlertDialog.Builder(this)
+                    .setTitle("Connect OpenCode")
+                    .setMessage(output.take(1200))
+                    .setPositiveButton("Tutup", null)
+                if (url != null) {
+                    dialog.setNeutralButton("Buka Browser") { _, _ ->
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                        } catch (_: Exception) {
+                            Toast.makeText(this, "Tidak ada browser", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                dialog.show()
+            }
+        }.start()
     }
 
     private fun testConnection() {

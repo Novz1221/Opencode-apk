@@ -16,9 +16,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
 
-/** Self-contained OpenCode runtime: extracts bundled Bun + OpenCode and manages `opencode serve`. */
+/** Self-contained OpenCode runtime: bundled Bun in nativeLibraryDir + extracted JS bundle. */
 object RuntimeManager {
-    private const val RUNTIME_VERSION = "2.6.7-a"
+    private const val RUNTIME_VERSION = "2.6.7-b"
     private const val SERVER_START_TIMEOUT_MS = 45_000L
 
     private var process: Process? = null
@@ -30,10 +30,10 @@ object RuntimeManager {
     private fun root(ctx: Context) = File(ctx.filesDir, "opencode")
     private fun home(ctx: Context) = File(ctx.filesDir, "home")
 
-    fun bunPath(ctx: Context) = File(runtimeDir(ctx), "bun")
+    /** Bun is packaged as libbun.so in nativeLibraryDir so Android allows execve(). */
+    fun bunPath(ctx: Context) = File(ctx.applicationInfo.nativeLibraryDir, "libbun.so")
     fun indexJs(ctx: Context) = File(root(ctx), "index.js")
     fun configPath(ctx: Context) = File(File(File(home(ctx), ".config"), "opencode"), "opencode.json")
-    fun libDir(ctx: Context) = File(runtimeDir(ctx), "lib")
 
     fun isReady(ctx: Context): Boolean {
         val stamp = File(runtimeDir(ctx), "version.txt")
@@ -47,32 +47,11 @@ object RuntimeManager {
         rt.mkdirs()
         root(ctx).mkdirs()
         home(ctx).mkdirs()
-        onProgress("Menyiapkan runtime OpenCode…")
-        extractBun(ctx)
         onProgress("Mengekstrak mesin OpenCode (sekali ini saja)…")
         extractAssetZip(ctx.assets, "opencode.pack", root(ctx))
         val bunfig = File(root(ctx), "bunfig.toml")
         if (!bunfig.exists()) bunfig.writeText("")
         File(rt, "version.txt").writeText(RUNTIME_VERSION)
-    }
-
-    private fun extractBun(ctx: Context) {
-        val bun = bunPath(ctx)
-        ctx.assets.open("runtime/bun").use { input -> copyToFile(input, bun) }
-        bun.setExecutable(true, false)
-        bun.setReadable(true, false)
-        val libs = libDir(ctx)
-        val names = ctx.assets.list("runtime/lib") ?: emptyArray()
-        if (names.isNotEmpty()) {
-            libs.mkdirs()
-            for (name in names) {
-                val out = File(libs, name)
-                ctx.assets.open("runtime/lib/$name").use { copyToFile(it, out) }
-                out.setReadable(true, false)
-                out.setExecutable(true, false)
-                out.setWritable(false, false)
-            }
-        }
     }
 
     private fun extractAssetZip(assets: AssetManager, name: String, dest: File) {
@@ -95,7 +74,7 @@ object RuntimeManager {
                         var n: Int
                         while (zis.read(buf).also { n = it } > 0) fos.write(buf, 0, n)
                     }
-                    if (target.name.endsWith(".so") || target.name.endsWith(".so.79")) {
+                    if (target.name.endsWith(".so") || target.name.contains(".so.")) {
                         target.setExecutable(true, false)
                         target.setWritable(false, false)
                     }
@@ -106,48 +85,39 @@ object RuntimeManager {
         }
     }
 
-    private fun copyToFile(input: InputStream, out: File) {
-        out.parentFile?.mkdirs()
-        if (out.exists()) out.delete()
-        FileOutputStream(out).use { fos ->
-            val buf = ByteArray(32 * 1024)
-            var n: Int
-            while (input.read(buf).also { n = it } > 0) fos.write(buf, 0, n)
-        }
-    }
-
-    /** Writes opencode.json with the provider, model, and current Connect Mode preset. */
+    /** Writes opencode.json. Blank API key = no custom provider, OpenCode uses its own Connect/auth. */
     fun writeConfig(
         ctx: Context,
         providerId: String = "xingchi",
-        baseURL: String = "https://api.xingchiapi.com/v1",
-        apiKey: String = "",
+        baseURL: String = ctx.baseURL,
+        apiKey: String = ctx.apiKey,
         modelOverride: String? = null,
         connectMode: String = ctx.connectMode
     ) {
         val preset = Prefs.PRESETS[connectMode] ?: Prefs.PRESETS.getValue(Prefs.MODE_MEDIUM)
         val model = modelOverride ?: preset.model
-        val models = JSONObject(String(ctx.assets.open("provider_models.json").readBytes(), Charsets.UTF_8))
-        val providers = JSONObject().apply {
-            put(providerId, JSONObject().apply {
-                put("name", "Xingchi API (OpenAI-compatible)")
-                put("package", "@opencode/ai/providers/openai-compatible")
-                put("settings", JSONObject().apply {
-                    put("baseURL", baseURL)
-                    if (apiKey.isNotBlank()) put("apiKey", apiKey)
-                    put("timeout", preset.timeoutMs)
-                    put("headerTimeout", preset.headerTimeoutMs)
-                })
-                put("body", JSONObject().put("store", false))
-                put("models", models)
-            })
-        }
         val config = JSONObject().apply {
             put("\$schema", "https://opencode.ai/config.json")
             put("model", model)
-            put("providers", providers)
             put("tool_output", JSONObject().put("max_bytes", preset.maxBytes))
             put("update", "disable")
+        }
+        if (apiKey.isNotBlank() && baseURL.isNotBlank() && baseURL.startsWith("http")) {
+            val models = JSONObject(String(ctx.assets.open("provider_models.json").readBytes(), Charsets.UTF_8))
+            config.put("providers", JSONObject().apply {
+                put(providerId, JSONObject().apply {
+                    put("name", "Xingchi API (OpenAI-compatible)")
+                    put("package", "@opencode/ai/providers/openai-compatible")
+                    put("settings", JSONObject().apply {
+                        put("baseURL", baseURL)
+                        put("apiKey", apiKey)
+                        put("timeout", preset.timeoutMs)
+                        put("headerTimeout", preset.headerTimeoutMs)
+                    })
+                    put("body", JSONObject().put("store", false))
+                    put("models", models)
+                })
+            })
         }
         val out = configPath(ctx)
         out.parentFile?.mkdirs()
@@ -164,12 +134,9 @@ object RuntimeManager {
         )
     }
 
-    /** Starts `opencode serve` and returns the generated server password, or null on failure. */
-    fun startServer(ctx: Context, onLog: (String) -> Unit): String? {
-        stopServer()
-        val rt = runtimeDir(ctx)
-        val libs = libDir(ctx)
-        val env = mutableMapOf<String, String>(
+    private fun env(ctx: Context): Map<String, String> {
+        val lib = ctx.applicationInfo.nativeLibraryDir
+        return mapOf(
             "HOME" to home(ctx).absolutePath,
             "TMPDIR" to ctx.cacheDir.absolutePath,
             "XDG_CONFIG_HOME" to File(home(ctx), ".config").absolutePath,
@@ -179,22 +146,28 @@ object RuntimeManager {
             "BUN_INSTALL_CACHE_DIR" to File(ctx.cacheDir, "bun").absolutePath,
             "OPENCODE_DISABLE_AUTOUPDATE" to "1",
             "OPENCODE_PTY_SOCKET_DIR" to ctx.cacheDir.absolutePath,
-            "PATH" to libs.absolutePath + ":" + (System.getenv("PATH") ?: "")
+            "PATH" to lib + ":" + (System.getenv("PATH") ?: "")
         )
-        if (libs.exists()) env["LD_LIBRARY_PATH"] = libs.absolutePath
+    }
 
-        val cmd = listOf(
-            bunPath(ctx).absolutePath,
-            "--smol", "--no-install", "--no-env-file", "--no-warnings",
-            "--config=${File(root(ctx), "bunfig.toml").absolutePath}",
-            "--user-agent=opencode/android/2.6.7",
-            indexJs(ctx).absolutePath,
+    private fun baseCommand(ctx: Context): List<String> = listOf(
+        bunPath(ctx).absolutePath,
+        "--smol", "--no-install", "--no-env-file", "--no-warnings",
+        "--config=${File(root(ctx), "bunfig.toml").absolutePath}",
+        "--user-agent=opencode/android/2.6.7",
+        indexJs(ctx).absolutePath
+    )
+
+    /** Starts `opencode serve` and returns the generated server password, or null on failure. */
+    fun startServer(ctx: Context, onLog: (String) -> Unit): String? {
+        stopServer()
+        val cmd = baseCommand(ctx) + listOf(
             "serve", "--hostname", "127.0.0.1", "--port", ctx.serverPort.toString()
         )
         val latch = CountDownLatch(1)
         val found = arrayOf<String?>(null)
         val builder = ProcessBuilder(cmd).directory(root(ctx)).redirectErrorStream(true)
-        builder.environment().putAll(env)
+        builder.environment().putAll(env(ctx))
         try {
             process = builder.start()
         } catch (e: Exception) {
@@ -224,6 +197,29 @@ object RuntimeManager {
 
         latch.await(SERVER_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         return found[0]
+    }
+
+    /** Runs `opencode auth login` (Connect) and returns its output (URL/code for browser login). */
+    fun authLogin(ctx: Context): String {
+        val cmd = baseCommand(ctx) + listOf("auth", "login")
+        val builder = ProcessBuilder(cmd).directory(root(ctx)).redirectErrorStream(true)
+        builder.environment().putAll(env(ctx))
+        val p = builder.start()
+        val sb = StringBuilder()
+        try {
+            BufferedReader(InputStreamReader(p.inputStream, Charsets.UTF_8)).use { reader ->
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    sb.append(line).append('\n')
+                    if (sb.length > 4000) break
+                }
+            }
+            p.waitFor(8, TimeUnit.SECONDS)
+        } catch (_: Exception) {
+        } finally {
+            try { p.destroy() } catch (_: Exception) {}
+        }
+        return sb.toString().trim().ifBlank { "Tidak ada output dari auth login." }
     }
 
     fun stopServer() {
