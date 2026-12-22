@@ -52,7 +52,7 @@ jobs:
           WORK="$RUNNER_TEMP/ocruntime"
           ASSETS="$GITHUB_WORKSPACE/app/src/main/assets"
           JL="$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a"
-          mkdir -p "$WORK" "$JL"
+          mkdir -p "$WORK" "$JL" "$ASSETS"
 
           # Prefer official static Android Bun (avoids external ICU libs).
           USE_TERMUX_BUN=1
