@@ -123,7 +123,7 @@ object RuntimeManager {
         baseURL: String = "https://api.xingchiapi.com/v1",
         apiKey: String = "",
         modelOverride: String? = null,
-        connectMode: String = ctx.connectModeSafe()
+        connectMode: String = ctx.connectMode
     ) {
         val preset = Prefs.PRESETS[connectMode] ?: Prefs.PRESETS.getValue(Prefs.MODE_MEDIUM)
         val model = modelOverride ?: preset.model
@@ -153,8 +153,6 @@ object RuntimeManager {
         out.parentFile?.mkdirs()
         out.writeText(config.toString(2) + "\n")
     }
-
-    private fun Context.connectModeSafe(): String = Prefs.connectMode
 
     fun applySettings(ctx: Context) {
         writeConfig(
