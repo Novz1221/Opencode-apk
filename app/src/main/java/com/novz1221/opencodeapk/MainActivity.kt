@@ -18,7 +18,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
-import android.view.animation.FastOutSlowInInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.HttpAuthHandler
@@ -378,7 +378,7 @@ class MainActivity : Activity() {
             if (v.visibility == View.VISIBLE) {
                 v.animate().cancel()
                 v.animate().alpha(0f).setDuration(170)
-                    .setInterpolator(FastOutSlowInInterpolator())
+                    .setInterpolator(DecelerateInterpolator())
                     .withEndAction { v.visibility = View.GONE; v.alpha = 1f }
                     .start()
             }
@@ -392,7 +392,7 @@ class MainActivity : Activity() {
                 v.visibility = View.VISIBLE
             }
             v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280)
-                .setInterpolator(FastOutSlowInInterpolator()).start()
+                .setInterpolator(DecelerateInterpolator()).start()
         }
     }
 

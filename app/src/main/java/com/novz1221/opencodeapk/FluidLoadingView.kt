@@ -120,7 +120,7 @@ class FluidLoadingView @JvmOverloads constructor(
         val radius = Ui.dp(context, 30) + sin(phase * 2f) * 3f
         val rect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
 
-        ringPaint.strokeWidth = Ui.dp(context, 3.5f).toFloat()
+        ringPaint.strokeWidth = Ui.dp(context, 4).toFloat()
         ringPaint.color = Color.argb(30, 0xFF, 0xFF, 0xFF)
         canvas.drawCircle(cx, cy, radius, ringPaint)
 
@@ -133,7 +133,7 @@ class FluidLoadingView @JvmOverloads constructor(
         canvas.drawArc(rect, (phase * 57.3f) % 360f, sweep, false, ringPaint)
         val r2 = radius - Ui.dp(context, 10)
         val rect2 = RectF(cx - r2, cy - r2, cx + r2, cy + r2)
-        ringPaint.strokeWidth = Ui.dp(context, 2.5f).toFloat()
+        ringPaint.strokeWidth = Ui.dp(context, 3).toFloat()
         ringPaint.color = Color.argb(150, 0xA7, 0x8B, 0xFA)
         canvas.drawArc(rect2, 180f + (phase * -42f) % 360f, 75f, false, ringPaint)
         ringPaint.shader = null
