@@ -3,12 +3,12 @@
 > Pembuka aplikasi (launcher + WebView) untuk **OpenCode** yang berjalan di Termux.
 > Bukan produk resmi dari tim [OpenCode](https://opencode.ai) dan tidak berafiliasi dengan mereka.
 
-Buka satu aplikasi saja tanpa harus membuka Termux dulu: saat dibuka, aplikasi menampilkan layar *Loading OpenCode*, menjalankan `opencode serve` di Termux, lalu memuat WebUI OpenCode langsung di dalam aplikasi.
+Buka satu aplikasi saja tanpa harus membuka Termux dulu: saat dibuka, aplikasi menampilkan layar *Loading OpenCode*, menjalankan `opencode serve` di Termux, lalu menampilkan **UI chat native** bergaya WebUI OpenCode (tema gelap, sidebar sesi, area percakapan) langsung terhubung ke API lokal — **tanpa WebView**, jauh lebih ringan di HP.
 
 ## Fitur
 
-- **Loading otomatis** → `opencode serve --hostname 127.0.0.1 --port <port>` dijalankan lewat `RUN_COMMAND` intent Termux, kata sandi server ditangkap otomatis dan WebView terautentikasi (Basic auth `opencode:<password>`).
-- **WebUI di dalam aplikasi** (WebView), bukan sekadar pintasan ke Termux. Mendukung unggah berkas lewat file chooser.
+- **Loading otomatis** → `opencode serve --hostname 127.0.0.1 --port <port>` dijalankan lewat `RUN_COMMAND` intent Termux, kata sandi server ditangkap otomatis oleh Rust bridge.
+- **UI chat native bergaya OpenCode WebUI** → sidebar daftar sesi (+ sesi baru, hapus tahan-lama), area chat dengan bubble pengguna/asisten, indikator *"OpenCode sedang bekerja…"*, chip model & connect mode, input multi-baris. Tidak memuat bundle JS/WebView sehingga hemat RAM, CPU, dan baterai.
 - **Connect Mode: Low / Medium / High** — preset kombinasi model + timeout + batas output yang digabungkan ke `~/.config/opencode/opencode.json` **tanpa menghapus API key / provider yang sudah ada**:
   | Mode | Model default | Timeout penuh | Header timeout | Output tool |
   | --- | --- | --- | --- | --- |
