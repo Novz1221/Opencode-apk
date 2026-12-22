@@ -21,12 +21,45 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Locate preinstalled Android SDK
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Setup Android SDK + NDK
         run: |
           echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
           yes | /usr/local/lib/android/sdk/cmdline-tools/16.0/bin/sdkmanager --licenses >/dev/null 2>&1 || true
-          /usr/local/lib/android/sdk/cmdline-tools/16.0/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null 2>&1 || true
+          /usr/local/lib/android/sdk/cmdline-tools/16.0/bin/sdkmanager \
+            "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Build Rust native bridge (libocnative.so)
+        working-directory: rust/ocnative
+        run: |
+          LLVM="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          ROOT="$GITHUB_WORKSPACE/app/src/main/jniLibs"
+
+          CC_aarch64_linux_android="$LLVM/aarch64-linux-android24-clang" \
+          AR_aarch64_linux_android="$LLVM/llvm-ar" \
+          cargo build --release --target aarch64-linux-android
+          mkdir -p "$ROOT/arm64-v8a"
+          cp target/aarch64-linux-android/release/libocnative.so "$ROOT/arm64-v8a/"
+
+          CC_armv7_linux_androideabi="$LLVM/armv7a-linux-androideabi24-clang" \
+          AR_armv7_linux_androideabi="$LLVM/llvm-ar" \
+          cargo build --release --target armv7-linux-androideabi
+          mkdir -p "$ROOT/armeabi-v7a"
+          cp target/armv7-linux-androideabi/release/libocnative.so "$ROOT/armeabi-v7a/"
+
+          CC_x86_64_linux_android="$LLVM/x86_64-linux-android24-clang" \
+          AR_x86_64_linux_android="$LLVM/llvm-ar" \
+          cargo build --release --target x86_64-linux-android
+          mkdir -p "$ROOT/x86_64"
+          cp target/x86_64-linux-android/release/libocnative.so "$ROOT/x86_64/"
+
+          ls -lh "$ROOT"/*/libocnative.so
 
       - name: Generate ephemeral signing keystore
         run: |
@@ -50,17 +83,17 @@ jobs:
       - name: Prepare artifact
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Opencode-apk-v1.0.0.apk
-          ls -lh dist/Opencode-apk-v1.0.0.apk
-          sha256sum dist/Opencode-apk-v1.0.0.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Opencode-apk-v1.1.0.apk
+          ls -lh dist/Opencode-apk-v1.1.0.apk
+          sha256sum dist/Opencode-apk-v1.1.0.apk
 
       - name: Upload APK to Pixeldrain
         env:
           PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
         run: |
           RESP=$(curl -fsS -u ":$PIXELDRAIN_API_KEY" \
-            -T dist/Opencode-apk-v1.0.0.apk \
-            "https://pixeldrain.com/api/file/Opencode-apk-v1.0.0.apk")
+            -T dist/Opencode-apk-v1.1.0.apk \
+            "https://pixeldrain.com/api/file/Opencode-apk-v1.1.0.apk")
           echo "$RESP"
           ID=$(printf '%s' "$RESP" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
           echo "PIXELDRAIN_URL=https://pixeldrain.com/u/$ID" >> "$GITHUB_ENV"
@@ -72,12 +105,12 @@ jobs:
             echo "## OpenCode APK siap 🚀"
             echo ""
             echo "- **Pixeldrain:** $PIXELDRAIN_URL"
-            echo "- **File:** \`Opencode-apk-v1.0.0.apk\`"
+            echo "- **File:** \`Opencode-apk-v1.1.0.apk\`"
             echo "- **File ID:** \`$PIXELDRAIN_ID\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Attach APK to workflow run
         uses: actions/upload-artifact@v4
         with:
-          name: Opencode-apk-v1.0.0
-          path: dist/Opencode-apk-v1.0.0.apk
+          name: Opencode-apk-v1.1.0
+          path: dist/Opencode-apk-v1.1.0.apk

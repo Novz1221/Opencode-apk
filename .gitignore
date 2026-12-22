@@ -8,3 +8,5 @@
 *.jks
 *.keystore
 dist/
+rust/ocnative/target/
+app/src/main/jniLibs/

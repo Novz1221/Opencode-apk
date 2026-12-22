@@ -16,7 +16,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.Gravity
+import android.view.animation.FastOutSlowInInterpolator
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.HttpAuthHandler
@@ -30,7 +32,6 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -41,10 +42,11 @@ import com.novz1221.opencodeapk.Prefs.serverHost
 import com.novz1221.opencodeapk.Prefs.serverPassword
 import com.novz1221.opencodeapk.Prefs.serverPort
 import com.novz1221.opencodeapk.Ui.style
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
-    private lateinit var loadingBox: LinearLayout
+    private lateinit var loadingBox: FrameLayout
     private lateinit var loadingDetail: TextView
     private lateinit var setupBox: ScrollView
     private lateinit var setupTitle: TextView
@@ -52,6 +54,7 @@ class MainActivity : Activity() {
     private lateinit var statusView: TextView
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioExecutor = Executors.newSingleThreadExecutor()
     private var receiver: BroadcastReceiver? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var destroyed = false
@@ -119,21 +122,26 @@ class MainActivity : Activity() {
         }
         configureWebView()
 
-        loadingBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(getColor(R.color.bg))
-            setPadding(Ui.dp(this@MainActivity, 28), 0, Ui.dp(this@MainActivity, 28), 0)
+        loadingBox = FrameLayout(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
-        val progress = ProgressBar(this).apply {
-            isIndeterminate = true
-            layoutParams = LinearLayout.LayoutParams(Ui.dp(this@MainActivity, 44), Ui.dp(this@MainActivity, 44)).apply {
-                bottomMargin = Ui.dp(this@MainActivity, 20)
-            }
+        loadingBox.addView(FluidLoadingView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        })
+        val loadingContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(Ui.dp(this@MainActivity, 28), Ui.dp(this@MainActivity, 138), Ui.dp(this@MainActivity, 28), 0)
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
         }
         val loadingTitle = TextView(this).style(20f, getColor(R.color.accent_strong), bold = true, Gravity.CENTER).apply {
             text = getString(R.string.loading_title)
@@ -152,10 +160,10 @@ class MainActivity : Activity() {
         val loadingSettings = Ui.compact(this, "Pengaturan").apply {
             setOnClickListener { startActivityForResult(Intent(this@MainActivity, SettingsActivity::class.java), REQ_SETTINGS) }
         }
-        loadingBox.addView(progress)
-        loadingBox.addView(loadingTitle)
-        loadingBox.addView(loadingDetail)
-        loadingBox.addView(loadingSettings)
+        loadingContent.addView(loadingTitle)
+        loadingContent.addView(loadingDetail)
+        loadingContent.addView(loadingSettings)
+        loadingBox.addView(loadingContent)
 
         setupBox = ScrollView(this).apply {
             setBackgroundColor(getColor(R.color.bg))
@@ -352,10 +360,54 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun animateSwap(show: View?, hide: View?) {
+        val scale = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+            Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        } else 1f
+        if (scale == 0f) {
+            hide?.animate()?.cancel()
+            hide?.visibility = View.GONE
+            show?.animate()?.cancel()
+            show?.alpha = 1f
+            show?.scaleX = 1f
+            show?.scaleY = 1f
+            show?.visibility = View.VISIBLE
+            return
+        }
+        hide?.let { v ->
+            if (v.visibility == View.VISIBLE) {
+                v.animate().cancel()
+                v.animate().alpha(0f).setDuration(170)
+                    .setInterpolator(FastOutSlowInInterpolator())
+                    .withEndAction { v.visibility = View.GONE; v.alpha = 1f }
+                    .start()
+            }
+        }
+        show?.let { v ->
+            v.animate().cancel()
+            if (v.visibility != View.VISIBLE) {
+                v.alpha = 0f
+                v.scaleX = 0.96f
+                v.scaleY = 0.96f
+                v.visibility = View.VISIBLE
+            }
+            v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280)
+                .setInterpolator(FastOutSlowInInterpolator()).start()
+        }
+    }
+
+    private fun checkServerAsync(onResult: (Boolean) -> Unit) {
+        ioExecutor.execute {
+            val online = runCatching { OcNative.isServerOnline(this) }.getOrDefault(false)
+            runOnUiThread {
+                if (!destroyed) onResult(online)
+            }
+        }
+    }
+
     private fun showLoading(detail: String) {
         loadingDetail.text = detail
-        loadingBox.visibility = View.VISIBLE
-        setupBox.visibility = View.GONE
+        animateSwap(show = loadingBox, hide = setupBox)
         statusView.text = "● menyiapkan"
         statusView.setTextColor(getColor(R.color.warn))
     }
@@ -363,16 +415,14 @@ class MainActivity : Activity() {
     private fun showSetup(title: String, body: String) {
         setupTitle.text = title
         setupBody.text = body
-        loadingBox.visibility = View.GONE
-        setupBox.visibility = View.VISIBLE
+        animateSwap(show = setupBox, hide = loadingBox)
         statusView.text = "● perlu setup"
         statusView.setTextColor(getColor(R.color.error))
     }
 
     private fun showWeb() {
-        loadingBox.visibility = View.GONE
+        animateSwap(show = web, hide = loadingBox)
         setupBox.visibility = View.GONE
-        web.visibility = View.VISIBLE
         statusView.text = "● aktif"
         statusView.setTextColor(getColor(R.color.ok))
     }
@@ -402,11 +452,8 @@ class MainActivity : Activity() {
         }
         if (!forceRestart && serverPassword.isNotBlank()) {
             showLoading("Mengecek server OpenCode…")
-            OpenCodeApi.async({ OpenCodeApi.serverInfo(this) }) { result ->
-                runOnUiThread {
-                    if (destroyed) return@runOnUiThread
-                    if (result.isSuccess) loadWebUi() else launchServer()
-                }
+            checkServerAsync { online ->
+                if (online) loadWebUi() else launchServer()
             }
         } else {
             launchServer()
@@ -442,8 +489,7 @@ class MainActivity : Activity() {
         val exitCode = intent.getIntExtra(TermuxBridge.EXTRA_EXIT_CODE, -1)
         val errCode = intent.getIntExtra(TermuxBridge.EXTRA_ERR_CODE, -1)
 
-        val passLine = stdout.lineSequence().firstOrNull { it.startsWith("OPENCODE_APK_PASSWORD=") }
-        val password = passLine?.substringAfter("OPENCODE_APK_PASSWORD=")?.trim().orEmpty()
+        val password = OcNative.extractPassword(stdout)
         if (password.isBlank()) {
             lastError = listOf(stdout, stderr, errmsg).filter { it.isNotBlank() }.joinToString("\n").take(400)
             showSetup(
@@ -459,20 +505,17 @@ class MainActivity : Activity() {
 
     private fun waitForServer(attempt: Int = 0) {
         if (destroyed) return
-        OpenCodeApi.async({ OpenCodeApi.serverInfo(this) }) { result ->
-            runOnUiThread {
-                if (destroyed) return@runOnUiThread
-                if (result.isSuccess) loadWebUi()
-                else if (attempt < 25) {
-                    mainHandler.postDelayed({ waitForServer(attempt + 1) }, 400)
-                } else {
-                    showSetup(
-                        "Server belum bisa dihubungi",
-                        "Password server sudah diterima tetapi ${Prefs.baseUrl(this@MainActivity)}/api/info belum merespons.\n\n" +
-                            "Coba buka Termux dan jalankan: opencode serve --hostname 127.0.0.1 --port ${serverPort}\n\n" +
-                            "Kemudian tekan Coba Lagi."
-                    )
-                }
+        checkServerAsync { online ->
+            if (online) loadWebUi()
+            else if (attempt < 25) {
+                mainHandler.postDelayed({ waitForServer(attempt + 1) }, 400)
+            } else {
+                showSetup(
+                    "Server belum bisa dihubungi",
+                    "Password server sudah diterima tetapi ${Prefs.baseUrl(this@MainActivity)}/api/info belum merespons.\n\n" +
+                        "Coba buka Termux dan jalankan: opencode serve --hostname 127.0.0.1 --port ${serverPort}\n\n" +
+                        "Kemudian tekan Coba Lagi."
+                )
             }
         }
     }

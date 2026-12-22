@@ -6,7 +6,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 
-/** Polls /api/session/active and notifies when a running session finishes. */
+/** Polls /api/session/active via Rust native bridge and notifies when a task finishes. */
 class TaskMonitorService : Service() {
     private val thread = HandlerThread("OpenCodeMonitor")
     private lateinit var handler: Handler
@@ -31,21 +31,21 @@ class TaskMonitorService : Service() {
     private val tick = object : Runnable {
         override fun run() {
             if (!running) return
-            OpenCodeApi.async({ OpenCodeApi.activeSessions(this@TaskMonitorService) }) { result ->
-                result.onSuccess { current ->
-                    val finished = previousActive - current
-                    previousActive = current
-                    finished.forEach { id ->
-                        val title = OpenCodeApi.sessionTitle(this@TaskMonitorService, id)
-                        val text = if (title.isNullOrBlank()) "Sebuah sesi selesai dikerjakan" else "Selesai: $title"
-                        Notifications.notifyDone(this@TaskMonitorService, "OpenCode selesai ✅", text)
-                    }
-                }.onFailure {
-                    // Server down / password rotated: reset baseline to avoid false alerts.
-                    previousActive = emptySet()
+            val result = runCatching { OcNative.activeSessions(this@TaskMonitorService) }
+            result.onSuccess { current ->
+                val finished = previousActive - current
+                previousActive = current
+                finished.forEach { id ->
+                    val title = runCatching { OcNative.sessionTitle(this@TaskMonitorService, id) }
+                        .getOrDefault("")
+                    val text = if (title.isBlank()) "Sebuah sesi selesai dikerjakan" else "Selesai: $title"
+                    Notifications.notifyDone(this@TaskMonitorService, "OpenCode selesai ✅", text)
                 }
-                if (running) handler.postDelayed(this, POLL_MS)
+            }.onFailure {
+                // Server down / password rotated: reset baseline to avoid false alerts.
+                previousActive = emptySet()
             }
+            if (running) handler.postDelayed(this, POLL_MS)
         }
     }
 

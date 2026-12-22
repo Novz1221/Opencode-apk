@@ -347,15 +347,16 @@ class SettingsActivity : Activity() {
             return
         }
         statusText.text = "Menguji koneksi…"
-        OpenCodeApi.async({ OpenCodeApi.serverInfo(this) }) { result ->
+        Thread {
+            val online = runCatching { OcNative.isServerOnline(this) }.getOrDefault(false)
             runOnUiThread {
-                result.onSuccess { info ->
-                    statusText.text = "Terhubung ✓ OpenCode v${info.optString("version")} di ${Prefs.baseUrl(this)}"
-                }.onFailure { err ->
-                    statusText.text = "Tidak terhubung: ${err.message}"
+                statusText.text = if (online) {
+                    "Terhubung ✓ ${Prefs.baseUrl(this)}/api/info"
+                } else {
+                    "Tidak terhubung ke ${Prefs.baseUrl(this)}"
                 }
             }
-        }
+        }.start()
     }
 
     private fun showSetupGuide() {
