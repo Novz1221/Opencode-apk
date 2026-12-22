@@ -13,25 +13,26 @@ object OcNative {
         System.loadLibrary("ocnative")
     }
 
-    private external fun checkServer(host: ByteArray, port: Int, password: ByteArray): Boolean
-    private external fun request(
+    // Names must match JNI exports in rust/ocnative/src/lib.rs exactly.
+    private external fun ocCheckServer(host: ByteArray, port: Int, password: ByteArray): Boolean
+    private external fun ocRequest(
         host: ByteArray, port: Int, password: ByteArray,
         method: ByteArray, path: ByteArray, body: ByteArray
     ): String
-    private external fun activeSessions(host: ByteArray, port: Int, password: ByteArray): String
-    private external fun sessionTitle(
+    private external fun ocActiveSessions(host: ByteArray, port: Int, password: ByteArray): String
+    private external fun ocSessionTitle(
         host: ByteArray, port: Int, password: ByteArray, id: ByteArray
     ): String
-    private external fun parsePassword(input: ByteArray): String
+    private external fun ocParsePassword(input: ByteArray): String
 
     fun isServerOnline(ctx: Context): Boolean {
         if (ctx.serverPassword.isBlank()) return false
-        return checkServer(ctx.serverHost.toByteArray(), ctx.serverPort, ctx.serverPassword.toByteArray())
+        return ocCheckServer(ctx.serverHost.toByteArray(), ctx.serverPort, ctx.serverPassword.toByteArray())
     }
 
     /** Calls the local OpenCode v2 API; returns raw JSON, throws on HTTP/network failure. */
     fun api(ctx: Context, method: String, path: String, body: String = ""): String {
-        val raw = request(
+        val raw = ocRequest(
             ctx.serverHost.toByteArray(),
             ctx.serverPort,
             ctx.serverPassword.toByteArray(),
@@ -45,18 +46,18 @@ object OcNative {
 
     /** Returns active session IDs; throws when the server cannot be reached. */
     fun activeSessions(ctx: Context): Set<String> {
-        val raw = activeSessions(ctx.serverHost.toByteArray(), ctx.serverPort, ctx.serverPassword.toByteArray())
+        val raw = ocActiveSessions(ctx.serverHost.toByteArray(), ctx.serverPort, ctx.serverPassword.toByteArray())
         if (raw == "ERR") throw IllegalStateException("Server belum merespons")
         return raw.split(',').filter { it.isNotBlank() }.toSet()
     }
 
     fun sessionTitle(ctx: Context, id: String): String =
-        sessionTitle(
+        ocSessionTitle(
             ctx.serverHost.toByteArray(),
             ctx.serverPort,
             ctx.serverPassword.toByteArray(),
             id.toByteArray()
         )
 
-    fun extractPassword(output: String): String = parsePassword(output.toByteArray(Charsets.UTF_8))
+    fun extractPassword(output: String): String = ocParsePassword(output.toByteArray(Charsets.UTF_8))
 }
