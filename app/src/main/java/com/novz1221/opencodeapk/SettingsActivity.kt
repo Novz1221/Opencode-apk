@@ -2,15 +2,12 @@ package com.novz1221.opencodeapk
 
 import android.Manifest
 import android.app.Activity
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -23,79 +20,79 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.content.ContextCompat
-import com.novz1221.opencodeapk.Prefs.autoStart
+import com.novz1221.opencodeapk.Prefs.apiKey
+import com.novz1221.opencodeapk.Prefs.baseURL
 import com.novz1221.opencodeapk.Prefs.connectMode
 import com.novz1221.opencodeapk.Prefs.notificationsEnabled
-import com.novz1221.opencodeapk.Prefs.serverPassword
-import com.novz1221.opencodeapk.Prefs.serverPort
+import com.novz1221.opencodeapk.Prefs.onboardingDone
 import com.novz1221.opencodeapk.Prefs.selectedModel
+import com.novz1221.opencodeapk.Prefs.serverPort
+import com.novz1221.opencodeapk.Ui.compact
+import com.novz1221.opencodeapk.Ui.dp
+import com.novz1221.opencodeapk.Ui.row
 import com.novz1221.opencodeapk.Ui.style
-import org.json.JSONObject
 
 class SettingsActivity : Activity() {
     private lateinit var modeGroup: RadioGroup
     private lateinit var modeDesc: TextView
     private lateinit var modelSpinner: Spinner
-    private lateinit var customModelEdit: EditText
+    private lateinit var keyEdit: EditText
+    private lateinit var urlEdit: EditText
     private lateinit var portEdit: EditText
-    private lateinit var autoStartCheck: CheckBox
     private lateinit var notifyCheck: CheckBox
     private lateinit var statusText: TextView
-    private var receiver: BroadcastReceiver? = null
-    private var applying = false
     private var currentMode = Prefs.MODE_MEDIUM
-
     private val spinnerValues = mutableListOf<String>()
+    private val modeIds = mapOf(
+        Prefs.MODE_LOW to ViewId.LOW,
+        Prefs.MODE_MEDIUM to ViewId.MEDIUM,
+        Prefs.MODE_HIGH to ViewId.HIGH
+    )
+
+    private object ViewId {
+        const val LOW = 9101
+        const val MEDIUM = 9102
+        const val HIGH = 9103
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildUi()
         loadState()
-        registerResultReceiver()
     }
 
     private fun buildUi() {
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(getColor(R.color.bg))
-        }
+        val scroll = ScrollView(this).apply { setBackgroundColor(getColor(R.color.bg)) }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(Ui.dp(this@SettingsActivity, 18), Ui.dp(this@SettingsActivity, 20), Ui.dp(this@SettingsActivity, 18), Ui.dp(this@SettingsActivity, 32))
+            setPadding(dp(this@SettingsActivity, 18), dp(this@SettingsActivity, 20), dp(this@SettingsActivity, 18), dp(this@SettingsActivity, 32))
         }
 
         root.addView(sectionTitle("Pengaturan OpenCode", 21f))
-        root.addView(note("Mengatur model & preset koneksi yang dipakai opencode di Termux. Perubahan diterapkan ke ~/.config/opencode/opencode.json tanpa menghapus API key."))
+        root.addView(note("Semua berjalan mandiri di aplikasi ini. Perubahan akan menerapkan ulang konfigurasi & menyalakan ulang server."))
 
         root.addView(sectionTitle("Connect Mode", 16f))
-        root.addView(note("Preset menggabungkan pilihan model + batas timeout/output."))
+        root.addView(note("Preset gabungan model + timeout + batas output."))
         modeGroup = RadioGroup(this).apply { orientation = LinearLayout.VERTICAL }
-        val ids = mapOf(
-            Prefs.MODE_LOW to View.generateViewId(),
-            Prefs.MODE_MEDIUM to View.generateViewId(),
-            Prefs.MODE_HIGH to View.generateViewId()
-        )
         Prefs.PRESETS.forEach { (key, preset) ->
-            val rb = RadioButton(this).apply {
-                id = ids.getValue(key)
+            modeGroup.addView(RadioButton(this).apply {
+                id = modeIds.getValue(key)
                 text = "${preset.label} — ${preset.description}"
                 setTextColor(getColor(R.color.accent))
                 buttonTintList = getColorStateList(R.color.ok)
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
-                setPadding(Ui.dp(this@SettingsActivity, 4), Ui.dp(this@SettingsActivity, 6), 0, Ui.dp(this@SettingsActivity, 6))
-            }
-            modeGroup.addView(rb)
+                setPadding(dp(this@SettingsActivity, 4), dp(this@SettingsActivity, 6), 0, dp(this@SettingsActivity, 6))
+            })
         }
         root.addView(modeGroup)
         modeDesc = note("")
         root.addView(modeDesc)
         modeGroup.setOnCheckedChangeListener { _, checkedId ->
-            val key = ids.entries.firstOrNull { it.value == checkedId }?.key ?: return@setOnCheckedChangeListener
+            val key = modeIds.entries.firstOrNull { it.value == checkedId }?.key ?: return@setOnCheckedChangeListener
             currentMode = key
             modeDesc.text = "Preset ${Prefs.PRESETS.getValue(key).label}: model ${Prefs.PRESETS.getValue(key).model}"
-            // When following preset, keep spinner at "Ikuti preset" so new mode takes effect.
             if (modelSpinner.selectedItemPosition == 0) {
-                // no action needed
+                modelSpinner.setSelection(0)
             }
         }
 
@@ -103,67 +100,54 @@ class SettingsActivity : Activity() {
         spinnerValues.clear()
         spinnerValues.add("")
         spinnerValues.addAll(Prefs.MODEL_OPTIONS)
-        spinnerValues.add(Prefs.CUSTOM_MODEL)
-        spinnerValues.add(Prefs.DEFAULT_MODEL)
-        val spinnerLabels = spinnerValues.map {
-            when (it) {
-                "" -> "Ikuti preset connect mode"
-                Prefs.CUSTOM_MODEL -> "Custom (ketik manual)…"
-                Prefs.DEFAULT_MODEL -> "Default OpenCode (tidak diatur)"
-                else -> it
-            }
-        }
+        val labels = spinnerValues.map { if (it.isBlank()) "Ikuti preset Connect Mode" else it }
         modelSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, spinnerLabels)
+            adapter = ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, labels)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = Ui.dp(this@SettingsActivity, 8) }
+            ).apply { bottomMargin = dp(this@SettingsActivity, 10) }
         }
         root.addView(modelSpinner)
-        customModelEdit = EditText(this).apply {
-            hint = "contoh: xingchi/gpt-6.3-astra"
+
+        root.addView(sectionTitle("Provider & API Key", 16f))
+        urlEdit = EditText(this).apply {
+            hint = "https://api.xingchiapi.com/v1"
             setTextColor(getColor(R.color.accent_strong))
             setHintTextColor(getColor(R.color.muted))
             setBackgroundColor(getColor(R.color.surface_alt))
-            setPadding(Ui.dp(this@SettingsActivity, 12), Ui.dp(this@SettingsActivity, 10), Ui.dp(this@SettingsActivity, 12), Ui.dp(this@SettingsActivity, 10))
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = Ui.dp(this@SettingsActivity, 8) }
+            setPadding(dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(this@SettingsActivity, 8) }
         }
-        modelSpinner.setOnItemSelectedListener(object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                customModelEdit.visibility = if (spinnerValues.getOrNull(position) == Prefs.CUSTOM_MODEL) View.VISIBLE else View.GONE
-            }
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-        })
-        root.addView(customModelEdit)
-        root.addView(note("Pilih model dari provider xingchi (sesuai opencode.json kamu),Custom, atau biarkan OpenCode yang menentukan default."))
+        keyEdit = EditText(this).apply {
+            hint = "API key (sk-…)"
+            setTextColor(getColor(R.color.accent_strong))
+            setHintTextColor(getColor(R.color.muted))
+            setBackgroundColor(getColor(R.color.surface_alt))
+            setPadding(dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(this@SettingsActivity, 6) }
+        }
+        root.addView(note("Base URL (OpenAI-compatible)"))
+        root.addView(urlEdit)
+        root.addView(note("API Key — tersimpan hanya di perangkat ini"))
+        root.addView(keyEdit)
 
         root.addView(sectionTitle("Server & Notifikasi", 16f))
         portEdit = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            inputType = InputType.TYPE_CLASS_NUMBER
             setText(serverPort.toString())
             setTextColor(getColor(R.color.accent_strong))
             setBackgroundColor(getColor(R.color.surface_alt))
-            setPadding(Ui.dp(this@SettingsActivity, 12), Ui.dp(this@SettingsActivity, 10), Ui.dp(this@SettingsActivity, 12), Ui.dp(this@SettingsActivity, 10))
-            layoutParams = LinearLayout.LayoutParams(Ui.dp(this@SettingsActivity, 140), ViewGroup.LayoutParams.WRAP_CONTENT)
+            setPadding(dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10))
+            layoutParams = LinearLayout.LayoutParams(dp(this@SettingsActivity, 140), WRAP)
         }
-        val portRow = Ui.row(this).apply {
-            addView(TextView(this@SettingsActivity).style(13.5f, getColor(R.color.accent)).apply { text = "Port server (127.0.0.1)" })
+        val portRow = row(this).apply {
+            addView(TextView(this@SettingsActivity).style(13.5f, getColor(R.color.accent)).apply { text = "Port lokal (127.0.0.1)" })
             addView(portEdit)
         }
         root.addView(portRow)
-
-        autoStartCheck = CheckBox(this).apply {
-            text = "Otomatis jalankan opencode serve saat aplikasi dibuka"
-            setTextColor(getColor(R.color.accent))
-            buttonTintList = getColorStateList(R.color.ok)
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
-        }
-        root.addView(autoStartCheck)
 
         notifyCheck = CheckBox(this).apply {
             text = "Notifikasi saat OpenCode selesai mengerjakan tugas"
@@ -179,7 +163,6 @@ class SettingsActivity : Activity() {
             }
         }
         root.addView(notifyCheck)
-        root.addView(note("Pemantauan berjalan sebagai foreground service Ringan dan mendeteksi sesi yang selesai dari /api/session/active."))
 
         statusText = note("")
         root.addView(statusText)
@@ -188,25 +171,26 @@ class SettingsActivity : Activity() {
             text = "Simpan & Terapkan"
             setTextColor(getColor(R.color.bg))
             setBackgroundColor(getColor(R.color.ok))
-            val p = Ui.dp(this@SettingsActivity, 14)
-            setPadding(p, Ui.dp(this@SettingsActivity, 12), p, Ui.dp(this@SettingsActivity, 12))
+            val p = dp(this@SettingsActivity, 14)
+            setPadding(p, dp(this@SettingsActivity, 12), p, dp(this@SettingsActivity, 12))
             setOnClickListener { saveAndApply() }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = Ui.dp(this@SettingsActivity, 14) }
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(this@SettingsActivity, 12) }
         }
         root.addView(applyBtn)
 
-        val toolsRow = Ui.row(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = Ui.dp(this@SettingsActivity, 8) }
+        val toolsRow = row(this).apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(this@SettingsActivity, 8) }
             gravity = Gravity.START
         }
-        toolsRow.addView(Ui.compact(this, "Tes Koneksi").apply { setOnClickListener { testConnection() } })
-        toolsRow.addView(Ui.compact(this, "Panduan Setup").apply { setOnClickListener { showSetupGuide() } })
+        toolsRow.addView(compact(this, "Tes Koneksi").apply { setOnClickListener { testConnection() } })
+        toolsRow.addView(compact(this, "Ulangi Panduan").apply {
+            setOnClickListener {
+                onboardingDone = false
+                RuntimeManager.stopServer()
+                startActivity(Intent(this@SettingsActivity, OnboardingActivity::class.java))
+                finish()
+            }
+        })
         root.addView(toolsRow)
 
         scroll.addView(root)
@@ -215,166 +199,70 @@ class SettingsActivity : Activity() {
 
     private fun sectionTitle(text: String, size: Float): TextView =
         TextView(this).style(size, getColor(R.color.accent_strong), bold = true).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = Ui.dp(this@SettingsActivity, 18)
-                bottomMargin = Ui.dp(this@SettingsActivity, 8)
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = dp(this@SettingsActivity, 18)
+                bottomMargin = dp(this@SettingsActivity, 8)
             }
         }
 
     private fun note(text: String): TextView =
         TextView(this).style(12.5f, getColor(R.color.muted)).apply {
             this.text = text
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = Ui.dp(this@SettingsActivity, 6) }
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(this@SettingsActivity, 6) }
         }
 
     private fun loadState() {
         currentMode = connectMode
-        val modeIds = mapOf(
-            Prefs.MODE_LOW to 0,
-            Prefs.MODE_MEDIUM to 1,
-            Prefs.MODE_HIGH to 2
-        )
-        modeGroup.check(modeGroup.getChildAt(modeIds[currentMode] ?: 1).id)
-        modeDesc.text = "Preset ${Prefs.PRESETS.getValue(currentMode).label}: model ${Prefs.PRESETS.getValue(currentMode).model}"
-
-        val saved = selectedModel
-        val index = when {
-            saved.isBlank() -> 0
-            saved == Prefs.DEFAULT_MODEL -> spinnerValues.indexOf(Prefs.DEFAULT_MODEL)
-            saved == Prefs.CUSTOM_MODEL -> spinnerValues.indexOf(Prefs.CUSTOM_MODEL)
-            spinnerValues.contains(saved) -> spinnerValues.indexOf(saved)
-            else -> {
-                customModelEdit.setText(saved)
-                spinnerValues.indexOf(Prefs.CUSTOM_MODEL)
+        modeGroup.check(modeGroup.getChildAt(
+            when (currentMode) {
+                Prefs.MODE_LOW -> 0
+                Prefs.MODE_HIGH -> 2
+                else -> 1
             }
-        }
-        modelSpinner.setSelection(if (index >= 0) index else 0)
-        autoStartCheck.isChecked = autoStart
+        ).id)
+        modeDesc.text = "Preset ${Prefs.PRESETS.getValue(currentMode).label}: model ${Prefs.PRESETS.getValue(currentMode).model}"
+        val saved = selectedModel
+        val pos = if (saved.isBlank()) 0 else spinnerValues.indexOf(saved).coerceAtLeast(0)
+        modelSpinner.setSelection(pos)
+        urlEdit.setText(baseURL)
+        keyEdit.setText(apiKey)
         notifyCheck.isChecked = notificationsEnabled
     }
 
     private fun saveAndApply() {
-        if (applying) return
         val port = portEdit.text.toString().trim().toIntOrNull()
         if (port == null || port !in 1..65535) {
             Toast.makeText(this, "Port tidak valid", Toast.LENGTH_SHORT).show()
             return
         }
-        val chosen = spinnerValues.getOrNull(modelSpinner.selectedItemPosition).orEmpty()
-        val modelToStore = when (chosen) {
-            "" -> ""
-            Prefs.CUSTOM_MODEL -> customModelEdit.text.toString().trim().also {
-                if (it.isBlank()) {
-                    Toast.makeText(this, "Isi model custom terlebih dahulu", Toast.LENGTH_SHORT).show()
-                    return
-                }
-            }
-            else -> chosen
-        }
-        if (!TermuxBridge.isTermuxInstalled(this) || !TermuxBridge.hasRunCommandPermission(this)) {
-            Toast.makeText(this, "Izin RUN_COMMAND Termux belum aktif. Lihat Panduan Setup.", Toast.LENGTH_LONG).show()
-            showSetupGuide()
+        val key = keyEdit.text.toString().trim()
+        val url = urlEdit.text.toString().trim()
+        if (url.isBlank() || !url.startsWith("http")) {
+            Toast.makeText(this, "Base URL tidak valid", Toast.LENGTH_SHORT).show()
             return
         }
-        applying = true
         serverPort = port
+        apiKey = key
+        baseURL = url
         connectMode = currentMode
-        selectedModel = modelToStore
-        autoStart = autoStartCheck.isChecked
+        selectedModel = spinnerValues.getOrNull(modelSpinner.selectedItemPosition).orEmpty()
         notificationsEnabled = notifyCheck.isChecked
         if (!notifyCheck.isChecked) stopService(Intent(this, TaskMonitorService::class.java))
 
-        val preset = Prefs.preset(this)
-        val patch = JSONObject().apply {
-            Prefs.effectiveModel(this@SettingsActivity)?.let { put("model", it) }
-            put("timeout", preset.timeoutMs)
-            put("headerTimeout", preset.headerTimeoutMs)
-            put("maxBytes", preset.maxBytes)
-        }
-        statusText.text = "Menerapkan konfigurasi ke Termux…"
-        TermuxBridge.sendScript(
-            this,
-            TermuxBridge.configScript(patch.toString()),
-            TermuxBridge.REQ_APPLY_CONFIG,
-            "OpenCode APK: terapkan pengaturan"
-        )
-    }
-
-    private fun registerResultReceiver() {
-        receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action != TermuxBridge.ACTION_RESULT) return
-                val requestId = intent.getStringExtra(TermuxBridge.EXTRA_REQUEST_ID).orEmpty()
-                if (requestId != TermuxBridge.REQ_APPLY_CONFIG) return
-                val stdout = intent.getStringExtra(TermuxBridge.EXTRA_STDOUT).orEmpty()
-                val stderr = intent.getStringExtra(TermuxBridge.EXTRA_STDERR).orEmpty()
-                val errmsg = intent.getStringExtra(TermuxBridge.EXTRA_ERRMSG).orEmpty()
-                if (stdout.contains("OPENCODE_APK_CONFIG_OK")) {
-                    statusText.text = "Konfigurasi berhasil. Menyalakan ulang server…"
-                    TermuxBridge.sendScript(
-                        this@SettingsActivity,
-                        TermuxBridge.bootstrapScript(serverPort),
-                        TermuxBridge.REQ_START_SERVER,
-                        "OpenCode APK: mulai ulang server"
-                    )
-                    setResult(RESULT_OK)
-                    finish()
-                } else {
-                    applying = false
-                    val detail = listOf(stdout, stderr, errmsg).filter { it.isNotBlank() }.joinToString("\n").take(400)
-                    statusText.text = "Gagal menerapkan:\n$detail"
-                    Toast.makeText(this@SettingsActivity, "Gagal menerapkan konfigurasi", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-        val filter = IntentFilter(TermuxBridge.ACTION_RESULT)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(receiver, filter)
-        }
+        RuntimeManager.applySettings(this)
+        statusText.text = "Konfigurasi disimpan. Menyalakan ulang OpenCode…"
+        setResult(RESULT_OK)
+        finish()
     }
 
     private fun testConnection() {
-        if (serverPassword.isBlank()) {
-            Toast.makeText(this, "Belum ada password server. Buka aplikasi utama dulu.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        statusText.text = "Menguji koneksi…"
         Thread {
             val online = runCatching { OcNative.isServerOnline(this) }.getOrDefault(false)
             runOnUiThread {
-                statusText.text = if (online) {
-                    "Terhubung ✓ ${Prefs.baseUrl(this)}/api/info"
-                } else {
-                    "Tidak terhubung ke ${Prefs.baseUrl(this)}"
-                }
+                statusText.text = if (online) "Terhubung ✓ ${Prefs.baseUrl(this)}/api/info"
+                else "Tidak terhubung ke ${Prefs.baseUrl(this)}"
             }
         }.start()
-    }
-
-    private fun showSetupGuide() {
-        val guide = "1. Pasang Termux (F-Droid) & opencode v2.\n" +
-            "2. Pengaturan Android → Aplikasi → OpenCode APK → Izin → aktifkan \"Run commands in Termux environment\".\n" +
-            "3. Jalankan di Termux:\n   ${TermuxBridge.SETUP_COMMAND}\n" +
-            "4. (Opsional) Aktifkan \"Draw over other apps\" untuk Termux.\n" +
-            "5. Kembali ke aplikasi utama dan tekan Coba Lagi."
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Panduan Setup Termux")
-            .setMessage(guide)
-            .setPositiveButton("Salin Perintah") { _, _ ->
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Termux setup", TermuxBridge.SETUP_COMMAND))
-                Toast.makeText(this, "Perintah disalin", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Tutup", null)
-            .show()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -385,13 +273,9 @@ class SettingsActivity : Activity() {
         }
     }
 
-    override fun onDestroy() {
-        receiver?.let { unregisterReceiver(it) }
-        receiver = null
-        super.onDestroy()
-    }
-
-    companion object {
-        private const val REQ_NOTIF = 7101
+    private companion object {
+        const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+        const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+        const val REQ_NOTIF = 7101
     }
 }

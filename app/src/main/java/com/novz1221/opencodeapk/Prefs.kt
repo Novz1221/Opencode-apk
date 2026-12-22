@@ -88,6 +88,18 @@ object Prefs {
         get() = prefs(this).getBoolean("auto_start", true)
         set(value) = prefs(this).edit().putBoolean("auto_start", value).apply()
 
+    var Context.apiKey: String
+        get() = prefs(this).getString("api_key", "") ?: ""
+        set(value) = prefs(this).edit().putString("api_key", value).apply()
+
+    var Context.baseURL: String
+        get() = prefs(this).getString("base_url", "https://api.xingchiapi.com/v1") ?: "https://api.xingchiapi.com/v1"
+        set(value) = prefs(this).edit().putString("base_url", value).apply()
+
+    var Context.onboardingDone: Boolean
+        get() = prefs(this).getBoolean("onboarding_done", false)
+        set(value) = prefs(this).edit().putBoolean("onboarding_done", value).apply()
+
     fun preset(ctx: Context): Preset = PRESETS[ctx.connectMode] ?: PRESETS.getValue(MODE_MEDIUM)
 
     /** Returns the model string to write into opencode.json, or null to keep OpenCode's default. */

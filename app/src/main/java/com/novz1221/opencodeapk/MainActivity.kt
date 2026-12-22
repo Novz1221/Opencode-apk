@@ -34,6 +34,7 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.novz1221.opencodeapk.Prefs.autoStart
 import com.novz1221.opencodeapk.Prefs.notificationsEnabled
+import com.novz1221.opencodeapk.Prefs.onboardingDone
 import com.novz1221.opencodeapk.Prefs.serverPassword
 import com.novz1221.opencodeapk.Prefs.serverPort
 import com.novz1221.opencodeapk.Ui.style
@@ -72,15 +73,24 @@ class MainActivity : Activity() {
     private var drawerOpen = false
     private var tabletMode = false
     private var lastError = ""
-    private var receiver: BroadcastReceiver? = null
+    private var lastLog = ""
 
-    @SuppressLint("SetJavaScriptEnabled")
+    companion object {
+        const val EXTRA_START_NOW = "start_now"
+        private const val REQ_NOTIF = 7002
+        private const val REQ_SETTINGS = 7003
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!onboardingDone) {
+            startActivity(Intent(this, OnboardingActivity::class.java))
+            finish()
+            return
+        }
         buildUi()
-        registerResultReceiver()
         requestNotificationPermission()
-        startFlow()
+        startRuntime()
     }
 
     private fun buildUi() {
@@ -276,25 +286,12 @@ class MainActivity : Activity() {
         setupBody = TextView(this).style(13.5f, getColor(R.color.accent)).apply {
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = Ui.dp(this@MainActivity, 20) }
         }
-        val row1 = Ui.row(this)
-        row1.addView(Ui.compact(this, "Buka Izin").apply { setOnClickListener { TermuxBridge.openAppPermissions(this@MainActivity) } })
-        row1.addView(Ui.compact(this, "Buka Termux").apply { setOnClickListener { TermuxBridge.openTermux(this@MainActivity) } })
-        val row2 = Ui.row(this).apply {
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = Ui.dp(this@MainActivity, 8) }
-        }
-        row2.addView(Ui.compact(this, "Salin Perintah").apply {
-            setOnClickListener {
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Termux setup", TermuxBridge.SETUP_COMMAND))
-                Toast.makeText(this@MainActivity, "Perintah disalin", Toast.LENGTH_SHORT).show()
-            }
-        })
-        row2.addView(Ui.compact(this, "Pengaturan").apply { setOnClickListener { openSettings() } })
-        row2.addView(Ui.compact(this, "Coba Lagi").apply { setOnClickListener { startFlow(forceRestart = true) } })
+        val row = Ui.row(this)
+        row.addView(Ui.compact(this, "Pengaturan").apply { setOnClickListener { openSettings() } })
+        row.addView(Ui.compact(this, "Coba Lagi").apply { setOnClickListener { startRuntime() } })
         setupInner.addView(setupTitle)
         setupInner.addView(setupBody)
-        setupInner.addView(row1)
-        setupInner.addView(row2)
+        setupInner.addView(row)
         setupBox.addView(setupInner)
         root.addView(setupBox)
 
@@ -545,20 +542,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun registerResultReceiver() {
-        receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action == TermuxBridge.ACTION_RESULT) handleTermuxResult(intent)
-            }
-        }
-        val filter = IntentFilter(TermuxBridge.ACTION_RESULT)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(receiver, filter)
-        }
-    }
-
     private fun requestNotificationPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -636,78 +619,41 @@ class MainActivity : Activity() {
         statusView.setTextColor(getColor(R.color.error))
     }
 
-    private fun startFlow(forceRestart: Boolean = false) {
+    private fun startRuntime() {
         if (destroyed) return
         lastError = ""
         updateModelChip()
-        if (!TermuxBridge.isTermuxInstalled(this)) {
-            showSetup(
-                "Termux belum terpasang",
-                "OpenCode APK membutuhkan Termux dan opencode v2.\n\n" +
-                    "1. Pasang Termux dari F-Droid (com.termux)\n" +
-                    "2. Di Termux jalankan: curl -fsSL https://opencode.ai/v2/install | bash\n" +
-                    "3. Kembali ke aplikasi ini lalu tekan Coba Lagi."
-            )
-            return
-        }
-        if (!TermuxBridge.hasRunCommandPermission(this)) {
-            showSetup("Izin Termux belum aktif", setupInstructions())
-            return
-        }
-        if (!forceRestart && !autoStart && serverPassword.isNotBlank()) {
-            showLoading("Menghubungkan ke server yang sudah berjalan…")
-            waitForServer()
-            return
-        }
-        if (!forceRestart && serverPassword.isNotBlank()) {
-            showLoading("Mengecek server OpenCode…")
-            checkServerAsync { online -> if (online) loadChat() else launchServer() }
-        } else {
-            launchServer()
-        }
-    }
-
-    private fun launchServer() {
-        showLoading("Menjalankan opencode serve di Termux…")
-        TermuxBridge.sendScript(
-            this,
-            TermuxBridge.bootstrapScript(serverPort),
-            TermuxBridge.REQ_START_SERVER,
-            "OpenCode APK: jalankan server"
-        )
-        mainHandler.postDelayed({
-            if (!destroyed && loadingBox.visibility == View.VISIBLE) {
-                showSetup(
-                    "Server belum merespons",
-                    "Perintah ke Termux belum selesai dalam 25 detik.\n\n" + setupInstructions() +
-                        if (lastError.isBlank()) "" else "\nDetail terakhir:\n${lastError.take(400)}"
-                )
+        showLoading("Menyiapkan runtime OpenCode…")
+        ioExecutor.execute {
+            lastLog = ""
+            try {
+                RuntimeManager.prepare(this) { msg ->
+                    runOnUiThread { if (!destroyed) loadingDetail.text = msg }
+                }
+                RuntimeManager.applySettings(this)
+                val pass = RuntimeManager.startServer(this) { line -> lastLog = line }
+                runOnUiThread {
+                    if (destroyed) return@runOnUiThread
+                    if (pass.isNullOrBlank()) {
+                        showSetup(
+                            "OpenCode belum bisa dimulai",
+                            "Runtime gagal menghasilkan kata sandi server.\n\n${lastLog.take(500)}\n\n" +
+                                "Coba tekan Coba Lagi, atau buka ⚙ untuk memeriksa API key & mode."
+                        )
+                    } else {
+                        serverPassword = pass
+                        showLoading("Server siap, memuat sesi…")
+                        waitForServer()
+                    }
+                }
+            } catch (e: Exception) {
+                lastError = e.message.orEmpty()
+                runOnUiThread {
+                    if (destroyed) return@runOnUiThread
+                    showSetup("Gagal menyiapkan runtime", "$lastError\n\nCoba tekan Coba Lagi.")
+                }
             }
-        }, 25_000)
-    }
-
-    private fun handleTermuxResult(intent: Intent) {
-        if (destroyed) return
-        val requestId = intent.getStringExtra(TermuxBridge.EXTRA_REQUEST_ID).orEmpty()
-        if (requestId != TermuxBridge.REQ_START_SERVER) return
-        val stdout = intent.getStringExtra(TermuxBridge.EXTRA_STDOUT).orEmpty()
-        val stderr = intent.getStringExtra(TermuxBridge.EXTRA_STDERR).orEmpty()
-        val errmsg = intent.getStringExtra(TermuxBridge.EXTRA_ERRMSG).orEmpty()
-        val exitCode = intent.getIntExtra(TermuxBridge.EXTRA_EXIT_CODE, -1)
-        val errCode = intent.getIntExtra(TermuxBridge.EXTRA_ERR_CODE, -1)
-
-        val password = OcNative.extractPassword(stdout)
-        if (password.isBlank()) {
-            lastError = listOf(stdout, stderr, errmsg).filter { it.isNotBlank() }.joinToString("\n").take(400)
-            showSetup(
-                "Gagal menjalankan server OpenCode",
-                "exit=$exitCode err=$errCode\n\n${lastError.ifBlank { "Tidak ada output dari Termux." }}\n\n" + setupInstructions()
-            )
-            return
         }
-        serverPassword = password
-        showLoading("Server siap, memuat sesi…")
-        waitForServer()
     }
 
     private fun waitForServer(attempt: Int = 0) {
@@ -717,9 +663,8 @@ class MainActivity : Activity() {
             else if (attempt < 25) mainHandler.postDelayed({ waitForServer(attempt + 1) }, 400)
             else showSetup(
                 "Server belum bisa dihubungi",
-                "Password server sudah diterima tetapi ${Prefs.baseUrl(this@MainActivity)}/api/info belum merespons.\n\n" +
-                    "Coba buka Termux dan jalankan: opencode serve --hostname 127.0.0.1 --port ${serverPort}\n\n" +
-                    "Kemudian tekan Coba Lagi."
+                "${Prefs.baseUrl(this@MainActivity)}/api/info belum merespons.\n\n${lastLog.take(400)}\n\n" +
+                    "Coba tekan Coba Lagi atau matikan lalu nyalakan ulang aplikasi."
             )
         }
     }
@@ -746,19 +691,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun setupInstructions(): String =
-        "1. Pasang & buka Termux, lalu pastikan opencode v2 terpasang (opencode --version).\n" +
-        "2. Pengaturan Android → Aplikasi → OpenCode APK → Izin → aktifkan " +
-        "\"Run commands in Termux environment\".\n" +
-        "3. Di Termux jalankan:\n   " + TermuxBridge.SETUP_COMMAND + "\n" +
-        "4. (Disarankan) Beri izin \"Draw over other apps\" ke Termux.\n" +
-        "5. Kembali ke aplikasi ini lalu tekan Coba Lagi."
-
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_SETTINGS && resultCode == RESULT_OK) {
             updateModelChip()
-            startFlow(forceRestart = true)
+            RuntimeManager.stopServer()
+            startRuntime()
         }
     }
 
@@ -766,13 +704,6 @@ class MainActivity : Activity() {
         destroyed = true
         isSending = false
         mainHandler.removeCallbacksAndMessages(null)
-        receiver?.let { unregisterReceiver(it) }
-        receiver = null
         super.onDestroy()
-    }
-
-    companion object {
-        private const val REQ_NOTIF = 7002
-        private const val REQ_SETTINGS = 7003
     }
 }

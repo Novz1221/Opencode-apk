@@ -45,6 +45,51 @@ jobs:
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=$SDK/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
+      - name: Bundle self-contained OpenCode runtime (Bun + OpenCode)
+        run: |
+          set -euo pipefail
+          BASE="https://packages.termux.org/apt/termux-main"
+          WORK="$RUNNER_TEMP/ocruntime"
+          ASSETS="$GITHUB_WORKSPACE/app/src/main/assets"
+          mkdir -p "$WORK" "$ASSETS/runtime/lib"
+
+          curl -fsSL "$BASE/pool/main/b/bun/bun_1.5.0_aarch64.deb" -o "$WORK/bun.deb"
+          curl -fsSL "$BASE/pool/main/o/opencode/opencode_2.6.7_aarch64.deb" -o "$WORK/opencode.deb"
+          curl -fsSL "$BASE/pool/main/libi/libicu/libicu_79.1_aarch64.deb" -o "$WORK/icu.deb"
+          curl -fsSL "$BASE/pool/main/libc/libc++/libc++_30_aarch64.deb" -o "$WORK/libcxx.deb"
+
+          for f in "$WORK"/*.deb; do
+            dpkg-deb -x "$f" "$WORK/root"
+          done
+          PREFIX="$WORK/root/data/data/com.termux/files/usr"
+
+          cp "$PREFIX/bin/bun" "$ASSETS/runtime/bun"
+          chmod 755 "$ASSETS/runtime/bun"
+
+          # Shared libraries needed by Bun on Android (ICU + libc++).
+          for f in "$PREFIX"/lib/libicu*.so.79.1 "$PREFIX"/lib/libc++*.so*; do
+            [ -f "$f" ] || continue
+            cp "$f" "$ASSETS/runtime/lib/"
+          done
+          for f in "$ASSETS/runtime/lib"/libicu*.so.79.1; do
+            base=$(basename "$f")
+            alias="${base%.1}"
+            cp "$f" "$ASSETS/runtime/lib/$alias"
+          done
+          ls -lh "$ASSETS/runtime" "$ASSETS/runtime/lib"
+
+          # Prune desktop/foreign-platform files from the OpenCode bundle.
+          OC="$WORK/opencode_files"
+          mkdir -p "$OC"
+          cp -a "$PREFIX/lib/opencode/." "$OC/"
+          find "$OC" -type f \( \
+            -name '*.dll' -o -name '*.dylib' -o -name '*.exe' -o -name '*.pdb' \
+            -o -name 'bun-app-archive-*.bin' \
+            -o -name 'libopentui-cztwkj81.so' -o -name 'libopentui-zz801m1w.so' \
+          \) -delete
+          (cd "$OC" && zip -q -r -9 "$ASSETS/opencode.pack" .)
+          ls -lh "$ASSETS/opencode.pack"
+
       - name: Build Rust native bridge (libocnative.so)
         working-directory: rust/ocnative
         run: |
@@ -75,8 +120,6 @@ jobs:
           mkdir -p "$ROOT/x86_64"
           cp target/x86_64-linux-android/release/libocnative.so "$ROOT/x86_64/"
 
-          ls -lh "$ROOT"/*/libocnative.so
-
       - name: Generate ephemeral signing keystore
         run: |
           keytool -genkeypair -v -keystore "$RUNNER_TEMP/ci.jks" -alias opencode \
@@ -99,17 +142,17 @@ jobs:
       - name: Prepare artifact
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Opencode-apk-v1.2.1.apk
-          ls -lh dist/Opencode-apk-v1.2.1.apk
-          sha256sum dist/Opencode-apk-v1.2.1.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Opencode-apk-v2.0.0.apk
+          ls -lh dist/Opencode-apk-v2.0.0.apk
+          sha256sum dist/Opencode-apk-v2.0.0.apk
 
       - name: Upload APK to Pixeldrain
         env:
           PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
         run: |
           RESP=$(curl -fsS -u ":$PIXELDRAIN_API_KEY" \
-            -T dist/Opencode-apk-v1.2.1.apk \
-            "https://pixeldrain.com/api/file/Opencode-apk-v1.2.1.apk")
+            -T dist/Opencode-apk-v2.0.0.apk \
+            "https://pixeldrain.com/api/file/Opencode-apk-v2.0.0.apk")
           echo "$RESP"
           ID=$(printf '%s' "$RESP" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
           echo "PIXELDRAIN_URL=https://pixeldrain.com/u/$ID" >> "$GITHUB_ENV"
@@ -118,15 +161,15 @@ jobs:
       - name: Write build summary
         run: |
           {
-            echo "## OpenCode APK siap 🚀"
+            echo "## OpenCode APK mandiri siap 🚀"
             echo ""
             echo "- **Pixeldrain:** $PIXELDRAIN_URL"
-            echo "- **File:** \`Opencode-apk-v1.2.1.apk\`"
+            echo "- **File:** \`Opencode-apk-v2.0.0.apk\`"
             echo "- **File ID:** \`$PIXELDRAIN_ID\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Attach APK to workflow run
         uses: actions/upload-artifact@v4
         with:
-          name: Opencode-apk-v1.2.1
-          path: dist/Opencode-apk-v1.2.1.apk
+          name: Opencode-apk-v2.0.0
+          path: dist/Opencode-apk-v2.0.0.apk

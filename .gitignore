@@ -10,3 +10,5 @@
 dist/
 rust/ocnative/target/
 app/src/main/jniLibs/
+app/src/main/assets/runtime/
+app/src/main/assets/opencode.pack
