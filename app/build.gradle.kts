@@ -15,8 +15,8 @@ android {
         applicationId = "com.novz1221.opencodeapk"
         minSdk = 24
         targetSdk = 35
-        versionCode = 15
-        versionName = "2.1.4"
+        versionCode = 16
+        versionName = "2.1.5"
 
         ndk {
             abiFilters += "arm64-v8a"
