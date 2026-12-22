@@ -16,7 +16,9 @@ Buka satu aplikasi saja tanpa harus membuka Termux dulu: saat dibuka, aplikasi m
   | Medium | `xingchi/gpt-6.1-sol` | 180 dtk | 90 dtk | 50 KB |
   | High | `xingchi/gpt-6.3-astra` | 600 dtk | 300 dtk | 100 KB |
 - **Pemilih Model** — pilih dari daftar model `xingchi`, ketik model custom (`provider/model`), atau biarkan default OpenCode.
-- **Notifikasi saat tugas selesai** — foreground service memantau `/api/session/active`; saat sesi berubah dari *running* ke selesai, muncul notifikasi (judul sesi disertakan jika tersedia) yang membuka aplikasi saat diketuk.
+- **Animasi fluid** — layar loading memakai `FluidLoadingView` (Canvas + cubic/quadratic Bezier blob, cincin cair berputar, dan gelombang bawah) plus transisi fade/scale halus antar layar. Ringan tanpa Lottie, otomatis berhenti saat view disembunyikan dan menghormati pengaturan *Reduce animation* Android.
+- **Native Rust (`libocnative.so`)** — HTTP loopback + Basic auth + parsing JSON + deteksi password server dipindah ke Rust (`rust/ocnative`, `opt-level="z"`, LTO, strip, tanpa serde/tokio/TLS), sehingga polling notifikasi & pengecekan server tidak membebani DEX/Kotlin. Dibangun untuk `arm64-v8a`, `armeabi-v7a`, dan `x86_64` di GitHub Actions dengan Android NDK.
+- **Notifikasi saat tugas selesai** — foreground service memantau `/api/session/active` lewat native Rust; saat sesi berubah dari *running* ke selesai, muncul notifikasi (judul sesi disertakan jika tersedia) yang membuka aplikasi saat diketuk.
 - **Pengaturan port server**, auto-start, tombol tes koneksi, dan panduan setup Termux.
 
 ## Persyaratan di HP
