@@ -199,9 +199,8 @@ object RuntimeManager {
         return found[0]
     }
 
-    /** Runs `opencode auth login` (Connect) and returns its output (URL/code for browser login). */
-    fun authLogin(ctx: Context): String {
-        val cmd = baseCommand(ctx) + listOf("auth", "login")
+    private fun runCli(ctx: Context, args: List<String>, timeoutSec: Long): String {
+        val cmd = baseCommand(ctx) + args
         val builder = ProcessBuilder(cmd).directory(root(ctx)).redirectErrorStream(true)
         builder.environment().putAll(env(ctx))
         val p = builder.start()
@@ -211,15 +210,34 @@ object RuntimeManager {
                 var line: String?
                 while (reader.readLine().also { line = it } != null) {
                     sb.append(line).append('\n')
-                    if (sb.length > 4000) break
+                    if (sb.length > 6000) break
                 }
             }
-            p.waitFor(8, TimeUnit.SECONDS)
+            p.waitFor(timeoutSec, TimeUnit.SECONDS)
         } catch (_: Exception) {
         } finally {
             try { p.destroy() } catch (_: Exception) {}
         }
-        return sb.toString().trim().ifBlank { "Tidak ada output dari auth login." }
+        return sb.toString().trim()
+    }
+
+    /** Available integration names/IDs from `opencode auth list`. */
+    fun authTargets(ctx: Context): List<String> {
+        val output = runCli(ctx, listOf("auth", "list"), 10)
+        return output.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotBlank() && !it.startsWith("error:") && !it.contains("Bun v") }
+            .map { it.split(Regex("\\s+")).firstOrNull().orEmpty() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .toList()
+    }
+
+    /** Runs `opencode auth login <target>` (Connect) and returns its output (URL/code). */
+    fun authLogin(ctx: Context, target: String): String {
+        if (target.isBlank()) return "Pilih integrasi terlebih dahulu."
+        return runCli(ctx, listOf("auth", "login", target), 20)
+            .ifBlank { "Tidak ada output dari auth login $target." }
     }
 
     fun stopServer() {

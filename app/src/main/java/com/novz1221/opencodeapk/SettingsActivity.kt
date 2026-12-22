@@ -249,16 +249,56 @@ class SettingsActivity : Activity() {
     }
 
     private fun runConnect() {
-        statusText.text = "Menjalankan Connect (opencode auth login)…"
+        statusText.text = "Mengambil daftar integrasi…"
         Thread {
-            val output = runCatching { RuntimeManager.authLogin(this) }
-                .getOrDefault("Gagal menjalankan auth login.")
+            val targets = runCatching { RuntimeManager.authTargets(this) }
+                .getOrDefault(emptyList())
             runOnUiThread {
-                statusText.text = "Output Connect:"
+                statusText.text = ""
+                val items = (targets + "Ketik ID/name manual…").toTypedArray()
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Connect OpenCode")
+                    .setMessage("Pilih integrasi untuk login (opencode auth login <target>):")
+                    .setItems(items) { _, which ->
+                        if (which == items.size - 1) showManualTargetDialog()
+                        else performConnect(items[which])
+                    }
+                    .setNegativeButton("Batal", null)
+                    .show()
+            }
+        }.start()
+    }
+
+    private fun showManualTargetDialog() {
+        val input = EditText(this).apply {
+            hint = "contoh: OpenCode atau openai"
+            setTextColor(getColor(R.color.accent_strong))
+            setHintTextColor(getColor(R.color.muted))
+            setBackgroundColor(getColor(R.color.surface_alt))
+            setPadding(dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10))
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("ID / Nama Integrasi")
+            .setView(input)
+            .setPositiveButton("Connect") { _, _ ->
+                performConnect(input.text.toString().trim())
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun performConnect(target: String) {
+        if (target.isBlank()) return
+        statusText.text = "Menghubungkan $target…"
+        Thread {
+            val output = runCatching { RuntimeManager.authLogin(this, target) }
+                .getOrDefault("Gagal menjalankan auth login $target.")
+            runOnUiThread {
+                statusText.text = "Output Connect ($target):"
                 val url = Regex("https?://[^\\s\\]\\)]+").find(output)?.value
                 val dialog = android.app.AlertDialog.Builder(this)
-                    .setTitle("Connect OpenCode")
-                    .setMessage(output.take(1200))
+                    .setTitle("Connect $target")
+                    .setMessage(output.take(1400))
                     .setPositiveButton("Tutup", null)
                 if (url != null) {
                     dialog.setNeutralButton("Buka Browser") { _, _ ->
