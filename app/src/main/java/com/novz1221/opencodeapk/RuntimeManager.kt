@@ -16,7 +16,7 @@ import java.util.zip.ZipInputStream
 
 /** Self-contained OpenCode runtime: bundled Bun in nativeLibraryDir + extracted JS bundle. */
 object RuntimeManager {
-    private const val RUNTIME_VERSION = "2.6.7-c"
+    private const val RUNTIME_VERSION = "2.6.7-d"
     private const val SERVER_START_TIMEOUT_MS = 45_000L
 
     private var process: Process? = null
