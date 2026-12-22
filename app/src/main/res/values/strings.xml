@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">OpenCode APK</string>
+    <string name="settings_title">Pengaturan OpenCode</string>
+    <string name="loading_title">Loading OpenCode…</string>
+    <string name="channel_monitor_name">Pemantau tugas OpenCode</string>
+    <string name="channel_monitor_desc">Status pemantauan saat server OpenCode berjalan</string>
+    <string name="channel_done_name">Tugas OpenCode selesai</string>
+    <string name="channel_done_desc">Notifikasi saat OpenCode selesai mengerjakan tugas</string>
+</resources>
