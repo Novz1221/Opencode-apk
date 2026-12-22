@@ -24,6 +24,14 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.novz1221.opencodeapk.Prefs.autoStart
+import com.novz1221.opencodeapk.Prefs.connectMode
+import com.novz1221.opencodeapk.Prefs.notificationsEnabled
+import com.novz1221.opencodeapk.Prefs.serverPassword
+import com.novz1221.opencodeapk.Prefs.serverPort
+import com.novz1221.opencodeapk.Prefs.selectedModel
+import com.novz1221.opencodeapk.Ui.compact
+import com.novz1221.opencodeapk.Ui.style
 import org.json.JSONObject
 
 class SettingsActivity : Activity() {

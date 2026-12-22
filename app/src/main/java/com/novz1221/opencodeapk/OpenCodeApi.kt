@@ -2,6 +2,7 @@ package com.novz1221.opencodeapk
 
 import android.content.Context
 import android.util.Base64
+import com.novz1221.opencodeapk.Prefs.serverPassword
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection

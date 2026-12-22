@@ -35,6 +35,13 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.novz1221.opencodeapk.Prefs.autoStart
+import com.novz1221.opencodeapk.Prefs.notificationsEnabled
+import com.novz1221.opencodeapk.Prefs.serverHost
+import com.novz1221.opencodeapk.Prefs.serverPassword
+import com.novz1221.opencodeapk.Prefs.serverPort
+import com.novz1221.opencodeapk.Ui.compact
+import com.novz1221.opencodeapk.Ui.style
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -302,7 +309,7 @@ class MainActivity : Activity() {
             if (resultCode == RESULT_OK && data != null) {
                 val clip = data.clipData
                 if (clip != null) {
-                    for (i in 0 until clip.count) uris.add(clip.getItemAt(i).uri)
+                    for (i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri)
                 } else {
                     data.data?.let { uris.add(it) }
                 }
