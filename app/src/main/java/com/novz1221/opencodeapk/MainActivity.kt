@@ -35,11 +35,11 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import com.novz1221.opencodeapk.autoStart
-import com.novz1221.opencodeapk.notificationsEnabled
-import com.novz1221.opencodeapk.serverHost
-import com.novz1221.opencodeapk.serverPassword
-import com.novz1221.opencodeapk.serverPort
+import com.novz1221.opencodeapk.Prefs.autoStart
+import com.novz1221.opencodeapk.Prefs.notificationsEnabled
+import com.novz1221.opencodeapk.Prefs.serverHost
+import com.novz1221.opencodeapk.Prefs.serverPassword
+import com.novz1221.opencodeapk.Prefs.serverPort
 import com.novz1221.opencodeapk.Ui.style
 
 class MainActivity : Activity() {
