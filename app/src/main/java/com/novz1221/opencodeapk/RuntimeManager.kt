@@ -215,6 +215,10 @@ object RuntimeManager {
         val cmd = baseCommand(ctx) + args
         val builder = ProcessBuilder(cmd).directory(root(ctx)).redirectErrorStream(true)
         builder.environment().putAll(env(ctx))
+        if (password.isNotBlank()) {
+            builder.environment()["OPENCODE_PASSWORD"] = password
+            builder.environment()["OPENCODE_SERVER_PASSWORD"] = password
+        }
         val p = builder.start()
         val sb = StringBuilder()
         try {
