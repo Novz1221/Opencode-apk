@@ -7,18 +7,40 @@ import com.novz1221.opencodeapk.Prefs.serverPort
 
 /** Thin Kotlin wrapper around the Rust `libocnative.so` bridge. */
 object OcNative {
+    private const val ERR = "__OC_ERR__"
+
     init {
         System.loadLibrary("ocnative")
     }
 
     private external fun checkServer(host: ByteArray, port: Int, password: ByteArray): Boolean
+    private external fun request(
+        host: ByteArray, port: Int, password: ByteArray,
+        method: ByteArray, path: ByteArray, body: ByteArray
+    ): String
     private external fun activeSessions(host: ByteArray, port: Int, password: ByteArray): String
-    private external fun sessionTitle(host: ByteArray, port: Int, password: ByteArray, id: ByteArray): String
+    private external fun sessionTitle(
+        host: ByteArray, port: Int, password: ByteArray, id: ByteArray
+    ): String
     private external fun parsePassword(input: ByteArray): String
 
     fun isServerOnline(ctx: Context): Boolean {
         if (ctx.serverPassword.isBlank()) return false
         return checkServer(ctx.serverHost.toByteArray(), ctx.serverPort, ctx.serverPassword.toByteArray())
+    }
+
+    /** Calls the local OpenCode v2 API; returns raw JSON, throws on HTTP/network failure. */
+    fun api(ctx: Context, method: String, path: String, body: String = ""): String {
+        val raw = request(
+            ctx.serverHost.toByteArray(),
+            ctx.serverPort,
+            ctx.serverPassword.toByteArray(),
+            method.toByteArray(Charsets.UTF_8),
+            path.toByteArray(Charsets.UTF_8),
+            body.toByteArray(Charsets.UTF_8)
+        )
+        if (raw == ERR) throw IllegalStateException("Gagal menghubungi OpenCode ($method $path)")
+        return raw
     }
 
     /** Returns active session IDs; throws when the server cannot be reached. */

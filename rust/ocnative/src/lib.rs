@@ -1,8 +1,8 @@
-//! Lightweight native bridge for OpenCode APK.
-//! Handles loopback HTTP requests and minimal JSON parsing off the Kotlin/DEX side.
-//! No TLS, no async runtime, no serde: only std + jni.
+//! Lightweight native HTTP/JSON bridge for OpenCode APK.
+//! All loopback traffic to `opencode serve` goes through this small Rust library
+//! (no TLS, no async runtime, no serde, opt-level="z" + LTO + strip).
 
-use jni::objects::{JByteArray, JClass, JString};
+use jni::objects::{JByteArray, JClass};
 use jni::sys::{jboolean, jint, jstring};
 use jni::JNIEnv;
 use std::io::{Read, Write};
@@ -10,6 +10,7 @@ use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const ERR: &str = "__OC_ERR__";
 
 fn base64(input: &[u8]) -> String {
     let mut out = String::with_capacity((input.len() + 2) / 3 * 4);
@@ -26,17 +27,33 @@ fn base64(input: &[u8]) -> String {
     out
 }
 
-fn http_get(host: &str, port: u16, path: &str, password: &str, timeout_ms: u64) -> Option<String> {
+fn http_request(
+    host: &str,
+    port: u16,
+    password: &str,
+    method: &str,
+    path: &str,
+    body: &str,
+    timeout_ms: u64,
+) -> Option<String> {
     let addr: SocketAddr = format!("{}:{}", host, port).to_socket_addrs().ok()?.next()?;
     let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(timeout_ms)).ok()?;
     let t = Duration::from_millis(timeout_ms);
     stream.set_read_timeout(Some(t)).ok()?;
     stream.set_write_timeout(Some(t)).ok()?;
     let auth = base64(format!("opencode:{}", password).as_bytes());
-    let request = format!(
-        "GET {} HTTP/1.1\r\nHost: {}:{}\r\nAuthorization: Basic {}\r\nAccept: application/json\r\nConnection: close\r\n\r\n",
-        path, host, port, auth
+    let mut request = format!(
+        "{} {} HTTP/1.1\r\nHost: {}:{}\r\nAuthorization: Basic {}\r\nAccept: application/json\r\nConnection: close\r\n",
+        method, path, host, port, auth
     );
+    if !body.is_empty() {
+        request.push_str(&format!(
+            "Content-Type: application/json\r\nContent-Length: {}\r\n",
+            body.len()
+        ));
+    }
+    request.push_str("\r\n");
+    request.push_str(body);
     stream.write_all(request.as_bytes()).ok()?;
     stream.flush().ok()?;
     let mut raw = Vec::with_capacity(4096);
@@ -48,6 +65,13 @@ fn http_get(host: &str, port: u16, path: &str, password: &str, timeout_ms: u64) 
         return None;
     }
     Some(text[header_end + 4..].to_string())
+}
+
+fn skip_ws(bytes: &[u8], mut i: usize) -> usize {
+    while i < bytes.len() && (bytes[i] as char).is_whitespace() {
+        i += 1;
+    }
+    i
 }
 
 fn parse_json_string(bytes: &[u8], start: usize) -> Option<(String, usize)> {
@@ -90,13 +114,6 @@ fn parse_json_string(bytes: &[u8], start: usize) -> Option<(String, usize)> {
         i += 1;
     }
     None
-}
-
-fn skip_ws(bytes: &[u8], mut i: usize) -> usize {
-    while i < bytes.len() && (bytes[i] as char).is_whitespace() {
-        i += 1;
-    }
-    i
 }
 
 fn skip_value(bytes: &[u8], mut i: usize) -> usize {
@@ -226,11 +243,34 @@ pub extern "system" fn Java_com_novz1221_opencodeapk_OcNative_ocCheckServer(
 ) -> jboolean {
     let h = read_bytes(&mut env, host);
     let p = read_bytes(&mut env, password);
-    if http_get(&h, port as u16, "/api/info", &p, 2000).is_some() {
+    if http_request(&h, port as u16, &p, "GET", "/api/info", "", 2000).is_some() {
         1
     } else {
         0
     }
+}
+
+/// Generic request to the local OpenCode v2 API. Returns raw body or `__OC_ERR__`.
+#[no_mangle]
+pub extern "system" fn Java_com_novz1221_opencodeapk_OcNative_ocRequest(
+    mut env: JNIEnv,
+    _class: JClass,
+    host: JByteArray,
+    port: jint,
+    password: JByteArray,
+    method: JByteArray,
+    path: JByteArray,
+    body: JByteArray,
+) -> jstring {
+    let h = read_bytes(&mut env, host);
+    let p = read_bytes(&mut env, password);
+    let m = read_bytes(&mut env, method);
+    let path = read_bytes(&mut env, path);
+    let body = read_bytes(&mut env, body);
+    let timeout = if m.eq_ignore_ascii_case("POST") { 15_000 } else { 3000 };
+    let result = http_request(&h, port as u16, &p, &m, &path, &body, timeout)
+        .unwrap_or_else(|| ERR.to_string());
+    make_string(&mut env, &result)
 }
 
 #[no_mangle]
@@ -243,7 +283,7 @@ pub extern "system" fn Java_com_novz1221_opencodeapk_OcNative_ocActiveSessions(
 ) -> jstring {
     let h = read_bytes(&mut env, host);
     let p = read_bytes(&mut env, password);
-    let result = match http_get(&h, port as u16, "/api/session/active", &p, 3000) {
+    let result = match http_request(&h, port as u16, &p, "GET", "/api/session/active", "", 3000) {
         Some(body) => extract_data_keys(&body)
             .into_iter()
             .filter(|k| k.starts_with("ses"))
@@ -266,7 +306,8 @@ pub extern "system" fn Java_com_novz1221_opencodeapk_OcNative_ocSessionTitle(
     let h = read_bytes(&mut env, host);
     let p = read_bytes(&mut env, password);
     let sid = read_bytes(&mut env, id);
-    let title = http_get(&h, port as u16, &format!("/api/session/{}", sid), &p, 2000)
+    let path = format!("/api/session/{}", sid);
+    let title = http_request(&h, port as u16, &p, "GET", &path, "", 2000)
         .and_then(|body| extract_field_string(&body, "title"))
         .unwrap_or_default();
     make_string(&mut env, &title)
@@ -289,6 +330,3 @@ pub extern "system" fn Java_com_novz1221_opencodeapk_OcNative_ocParsePassword(
         .unwrap_or_default();
     make_string(&mut env, &password)
 }
-
-#[allow(dead_code)]
-fn _unused_jstring_type(_: Option<JString>) {}
