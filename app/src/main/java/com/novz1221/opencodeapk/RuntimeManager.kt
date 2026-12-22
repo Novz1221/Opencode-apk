@@ -132,6 +132,18 @@ object RuntimeManager {
             modelOverride = Prefs.effectiveModel(ctx),
             connectMode = ctx.connectMode
         )
+        // Disable OpenCode's auto-started shared background service: this app runs
+        // `opencode serve` explicitly, and the auto-spawn fails inside Android's sandbox.
+        val svc = File(File(home(ctx), ".config"), "opencode")
+        svc.mkdirs()
+        val svcFile = File(svc, "service.json")
+        val obj = try {
+            if (svcFile.exists()) JSONObject(svcFile.readText()) else JSONObject()
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        obj.put("disabled", true)
+        svcFile.writeText(obj.toString(2) + "\n")
     }
 
     private fun env(ctx: Context): Map<String, String> {
@@ -221,9 +233,11 @@ object RuntimeManager {
         return sb.toString().trim()
     }
 
+    private fun serverFlag(ctx: Context) = listOf("--server", "http://127.0.0.1:${ctx.serverPort}")
+
     /** Available integration names/IDs from `opencode auth list`. */
     fun authTargets(ctx: Context): List<String> {
-        val output = runCli(ctx, listOf("auth", "list"), 10)
+        val output = runCli(ctx, serverFlag(ctx) + listOf("auth", "list"), 10)
         return output.lineSequence()
             .map { it.trim() }
             .filter { it.isNotBlank() && !it.startsWith("error:") && !it.contains("Bun v") }
@@ -236,7 +250,7 @@ object RuntimeManager {
     /** Runs `opencode auth login <target>` (Connect) and returns its output (URL/code). */
     fun authLogin(ctx: Context, target: String): String {
         if (target.isBlank()) return "Pilih integrasi terlebih dahulu."
-        return runCli(ctx, listOf("auth", "login", target), 20)
+        return runCli(ctx, serverFlag(ctx) + listOf("auth", "login", target), 20)
             .ifBlank { "Tidak ada output dari auth login $target." }
     }
 
