@@ -24,13 +24,12 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import com.novz1221.opencodeapk.Prefs.autoStart
-import com.novz1221.opencodeapk.Prefs.connectMode
-import com.novz1221.opencodeapk.Prefs.notificationsEnabled
-import com.novz1221.opencodeapk.Prefs.serverPassword
-import com.novz1221.opencodeapk.Prefs.serverPort
-import com.novz1221.opencodeapk.Prefs.selectedModel
-import com.novz1221.opencodeapk.Ui.compact
+import com.novz1221.opencodeapk.autoStart
+import com.novz1221.opencodeapk.connectMode
+import com.novz1221.opencodeapk.notificationsEnabled
+import com.novz1221.opencodeapk.serverPassword
+import com.novz1221.opencodeapk.serverPort
+import com.novz1221.opencodeapk.selectedModel
 import com.novz1221.opencodeapk.Ui.style
 import org.json.JSONObject
 
@@ -146,7 +145,7 @@ class SettingsActivity : Activity() {
         root.addView(sectionTitle("Server & Notifikasi", 16f))
         portEdit = EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setText(Prefs.serverPort.toString())
+            setText(serverPort.toString())
             setTextColor(getColor(R.color.accent_strong))
             setBackgroundColor(getColor(R.color.surface_alt))
             setPadding(Ui.dp(this@SettingsActivity, 12), Ui.dp(this@SettingsActivity, 10), Ui.dp(this@SettingsActivity, 12), Ui.dp(this@SettingsActivity, 10))
@@ -235,7 +234,7 @@ class SettingsActivity : Activity() {
         }
 
     private fun loadState() {
-        currentMode = Prefs.connectMode
+        currentMode = connectMode
         val modeIds = mapOf(
             Prefs.MODE_LOW to 0,
             Prefs.MODE_MEDIUM to 1,
@@ -244,7 +243,7 @@ class SettingsActivity : Activity() {
         modeGroup.check(modeGroup.getChildAt(modeIds[currentMode] ?: 1).id)
         modeDesc.text = "Preset ${Prefs.PRESETS.getValue(currentMode).label}: model ${Prefs.PRESETS.getValue(currentMode).model}"
 
-        val saved = Prefs.selectedModel
+        val saved = selectedModel
         val index = when {
             saved.isBlank() -> 0
             saved == Prefs.DEFAULT_MODEL -> spinnerValues.indexOf(Prefs.DEFAULT_MODEL)
@@ -256,8 +255,8 @@ class SettingsActivity : Activity() {
             }
         }
         modelSpinner.setSelection(if (index >= 0) index else 0)
-        autoStartCheck.isChecked = Prefs.autoStart
-        notifyCheck.isChecked = Prefs.notificationsEnabled
+        autoStartCheck.isChecked = autoStart
+        notifyCheck.isChecked = notificationsEnabled
     }
 
     private fun saveAndApply() {
@@ -284,11 +283,11 @@ class SettingsActivity : Activity() {
             return
         }
         applying = true
-        Prefs.serverPort = port
-        Prefs.connectMode = currentMode
-        Prefs.selectedModel = modelToStore
-        Prefs.autoStart = autoStartCheck.isChecked
-        Prefs.notificationsEnabled = notifyCheck.isChecked
+        serverPort = port
+        connectMode = currentMode
+        selectedModel = modelToStore
+        autoStart = autoStartCheck.isChecked
+        notificationsEnabled = notifyCheck.isChecked
         if (!notifyCheck.isChecked) stopService(Intent(this, TaskMonitorService::class.java))
 
         val preset = Prefs.preset(this)
@@ -320,7 +319,7 @@ class SettingsActivity : Activity() {
                     statusText.text = "Konfigurasi berhasil. Menyalakan ulang server…"
                     TermuxBridge.sendScript(
                         this@SettingsActivity,
-                        TermuxBridge.bootstrapScript(Prefs.serverPort),
+                        TermuxBridge.bootstrapScript(serverPort),
                         TermuxBridge.REQ_START_SERVER,
                         "OpenCode APK: mulai ulang server"
                     )
@@ -343,7 +342,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun testConnection() {
-        if (Prefs.serverPassword.isBlank()) {
+        if (serverPassword.isBlank()) {
             Toast.makeText(this, "Belum ada password server. Buka aplikasi utama dulu.", Toast.LENGTH_SHORT).show()
             return
         }
@@ -381,7 +380,7 @@ class SettingsActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_NOTIF && grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
             notifyCheck.isChecked = false
-            Prefs.notificationsEnabled = false
+            notificationsEnabled = false
         }
     }
 

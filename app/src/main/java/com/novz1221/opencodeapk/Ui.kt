@@ -29,7 +29,7 @@ object Ui {
         )
     }
 
-    fun Button.compact(ctx: Context, label: String): Button = apply {
+    fun compact(ctx: Context, label: String): Button = Button(ctx).apply {
         text = label
         textSize = 12.5f
         setTextColor(ctx.getColor(R.color.accent_strong))

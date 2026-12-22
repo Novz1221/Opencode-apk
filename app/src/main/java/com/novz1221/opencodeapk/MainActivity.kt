@@ -35,12 +35,11 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import com.novz1221.opencodeapk.Prefs.autoStart
-import com.novz1221.opencodeapk.Prefs.notificationsEnabled
-import com.novz1221.opencodeapk.Prefs.serverHost
-import com.novz1221.opencodeapk.Prefs.serverPassword
-import com.novz1221.opencodeapk.Prefs.serverPort
-import com.novz1221.opencodeapk.Ui.compact
+import com.novz1221.opencodeapk.autoStart
+import com.novz1221.opencodeapk.notificationsEnabled
+import com.novz1221.opencodeapk.serverHost
+import com.novz1221.opencodeapk.serverPassword
+import com.novz1221.opencodeapk.serverPort
 import com.novz1221.opencodeapk.Ui.style
 
 class MainActivity : Activity() {
@@ -246,7 +245,7 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val uri = request?.url ?: return false
-                if (uri.host == Prefs.serverHost) return false
+                if (uri.host == serverHost) return false
                 return try {
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                     true
@@ -256,7 +255,7 @@ class MainActivity : Activity() {
             }
 
             override fun onReceivedHttpAuthRequest(view: WebView?, handler: HttpAuthHandler?, host: String?, realm: String?) {
-                val pass = Prefs.serverPassword
+                val pass = serverPassword
                 if (handler != null && pass.isNotBlank()) handler.proceed("opencode", pass)
                 else handler?.cancel()
             }
@@ -348,7 +347,7 @@ class MainActivity : Activity() {
     }
 
     private fun maybeStartMonitor() {
-        if (Prefs.notificationsEnabled && Notifications.hasPermission(this) && Prefs.serverPassword.isNotBlank()) {
+        if (notificationsEnabled && Notifications.hasPermission(this) && serverPassword.isNotBlank()) {
             ContextCompat.startForegroundService(this, Intent(this, TaskMonitorService::class.java))
         }
     }
@@ -396,12 +395,12 @@ class MainActivity : Activity() {
             showSetup("Izin Termux belum aktif", setupInstructions())
             return
         }
-        if (!forceRestart && !Prefs.autoStart && Prefs.serverPassword.isNotBlank()) {
+        if (!forceRestart && !autoStart && serverPassword.isNotBlank()) {
             showLoading("Menghubungkan ke server yang sudah berjalan…")
             waitForServer()
             return
         }
-        if (!forceRestart && Prefs.serverPassword.isNotBlank()) {
+        if (!forceRestart && serverPassword.isNotBlank()) {
             showLoading("Mengecek server OpenCode…")
             OpenCodeApi.async({ OpenCodeApi.serverInfo(this) }) { result ->
                 runOnUiThread {
@@ -418,7 +417,7 @@ class MainActivity : Activity() {
         showLoading("Menjalankan opencode serve di Termux…")
         TermuxBridge.sendScript(
             this,
-            TermuxBridge.bootstrapScript(Prefs.serverPort),
+            TermuxBridge.bootstrapScript(serverPort),
             TermuxBridge.REQ_START_SERVER,
             "OpenCode APK: jalankan server"
         )
@@ -453,7 +452,7 @@ class MainActivity : Activity() {
             )
             return
         }
-        Prefs.serverPassword = password
+        serverPassword = password
         showLoading("Server siap, memuat antarmuka Web…")
         waitForServer()
     }
@@ -470,7 +469,7 @@ class MainActivity : Activity() {
                     showSetup(
                         "Server belum bisa dihubungi",
                         "Password server sudah diterima tetapi ${Prefs.baseUrl(this@MainActivity)}/api/info belum merespons.\n\n" +
-                            "Coba buka Termux dan jalankan: opencode serve --hostname 127.0.0.1 --port ${Prefs.serverPort}\n\n" +
+                            "Coba buka Termux dan jalankan: opencode serve --hostname 127.0.0.1 --port ${serverPort}\n\n" +
                             "Kemudian tekan Coba Lagi."
                     )
                 }
@@ -482,9 +481,9 @@ class MainActivity : Activity() {
         if (destroyed) return
         firstPageLoaded = false
         showLoading("Memuat antarmuka Web OpenCode…")
-        web.setHttpAuthUsernamePassword(Prefs.serverHost, "Secure Area", "opencode", Prefs.serverPassword)
+        web.setHttpAuthUsernamePassword(serverHost, "Secure Area", "opencode", serverPassword)
         maybeStartMonitor()
-        web.loadUrl("http://${Prefs.serverHost}:${Prefs.serverPort}/")
+        web.loadUrl("http://${serverHost}:${serverPort}/")
         mainHandler.postDelayed({
             if (!destroyed && !firstPageLoaded) {
                 showSetup(
