@@ -2,8 +2,6 @@ package com.novz1221.opencodeapk
 
 import android.content.Context
 import android.content.res.AssetManager
-import com.novz1221.opencodeapk.Prefs.apiKey
-import com.novz1221.opencodeapk.Prefs.baseURL
 import com.novz1221.opencodeapk.Prefs.connectMode
 import com.novz1221.opencodeapk.Prefs.serverPort
 import org.json.JSONObject
@@ -85,39 +83,19 @@ object RuntimeManager {
         }
     }
 
-    /** Writes opencode.json. Blank API key = no custom provider, OpenCode uses its own Connect/auth. */
+    /** Writes opencode.json using official OpenCode free models only (no API key / custom provider). */
     fun writeConfig(
         ctx: Context,
-        providerId: String = "xingchi",
-        baseURL: String = ctx.baseURL,
-        apiKey: String = ctx.apiKey,
         modelOverride: String? = null,
         connectMode: String = ctx.connectMode
     ) {
         val preset = Prefs.PRESETS[connectMode] ?: Prefs.PRESETS.getValue(Prefs.MODE_MEDIUM)
-        val model = modelOverride ?: preset.model
         val config = JSONObject().apply {
             put("\$schema", "https://opencode.ai/config.json")
-            put("model", model)
+            val model = modelOverride ?: preset.model
+            if (model.isNotBlank() && model != Prefs.DEFAULT_MODEL) put("model", model)
             put("tool_output", JSONObject().put("max_bytes", preset.maxBytes))
             put("update", "disable")
-        }
-        if (apiKey.isNotBlank() && baseURL.isNotBlank() && baseURL.startsWith("http")) {
-            val models = JSONObject(String(ctx.assets.open("provider_models.json").readBytes(), Charsets.UTF_8))
-            config.put("providers", JSONObject().apply {
-                put(providerId, JSONObject().apply {
-                    put("name", "Xingchi API (OpenAI-compatible)")
-                    put("package", "@opencode/ai/providers/openai-compatible")
-                    put("settings", JSONObject().apply {
-                        put("baseURL", baseURL)
-                        put("apiKey", apiKey)
-                        put("timeout", preset.timeoutMs)
-                        put("headerTimeout", preset.headerTimeoutMs)
-                    })
-                    put("body", JSONObject().put("store", false))
-                    put("models", models)
-                })
-            })
         }
         val out = configPath(ctx)
         out.parentFile?.mkdirs()
@@ -127,8 +105,6 @@ object RuntimeManager {
     fun applySettings(ctx: Context) {
         writeConfig(
             ctx,
-            apiKey = ctx.apiKey,
-            baseURL = ctx.baseURL,
             modelOverride = Prefs.effectiveModel(ctx),
             connectMode = ctx.connectMode
         )
@@ -209,53 +185,6 @@ object RuntimeManager {
 
         latch.await(SERVER_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         return found[0]
-    }
-
-    private fun runCli(ctx: Context, args: List<String>, timeoutSec: Long): String {
-        val cmd = baseCommand(ctx) + args
-        val builder = ProcessBuilder(cmd).directory(root(ctx)).redirectErrorStream(true)
-        builder.environment().putAll(env(ctx))
-        if (password.isNotBlank()) {
-            builder.environment()["OPENCODE_PASSWORD"] = password
-            builder.environment()["OPENCODE_SERVER_PASSWORD"] = password
-        }
-        val p = builder.start()
-        val sb = StringBuilder()
-        try {
-            BufferedReader(InputStreamReader(p.inputStream, Charsets.UTF_8)).use { reader ->
-                var line: String?
-                while (reader.readLine().also { line = it } != null) {
-                    sb.append(line).append('\n')
-                    if (sb.length > 6000) break
-                }
-            }
-            p.waitFor(timeoutSec, TimeUnit.SECONDS)
-        } catch (_: Exception) {
-        } finally {
-            try { p.destroy() } catch (_: Exception) {}
-        }
-        return sb.toString().trim()
-    }
-
-    private fun serverFlag(ctx: Context) = listOf("--server", "http://127.0.0.1:${ctx.serverPort}")
-
-    /** Available integration names/IDs from `opencode auth list`. */
-    fun authTargets(ctx: Context): List<String> {
-        val output = runCli(ctx, serverFlag(ctx) + listOf("auth", "list"), 10)
-        return output.lineSequence()
-            .map { it.trim() }
-            .filter { it.isNotBlank() && !it.startsWith("error:") && !it.contains("Bun v") }
-            .map { it.split(Regex("\\s+")).firstOrNull().orEmpty() }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .toList()
-    }
-
-    /** Runs `opencode auth login <target>` (Connect) and returns its output (URL/code). */
-    fun authLogin(ctx: Context, target: String): String {
-        if (target.isBlank()) return "Pilih integrasi terlebih dahulu."
-        return runCli(ctx, serverFlag(ctx) + listOf("auth", "login", target), 20)
-            .ifBlank { "Tidak ada output dari auth login $target." }
     }
 
     fun stopServer() {

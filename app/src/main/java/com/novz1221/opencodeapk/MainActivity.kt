@@ -86,6 +86,7 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
                 setMargins(dp(this@MainActivity, 8), 0, dp(this@MainActivity, 8), 0)
             }
+            setOnClickListener { openSettings() }
         }
         header.addView(title)
         header.addView(statusView)

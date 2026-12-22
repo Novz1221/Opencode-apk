@@ -22,40 +22,33 @@ object Prefs {
 
     val PRESETS = linkedMapOf(
         MODE_LOW to Preset(
-            MODE_LOW, "Low", "xingchi/gpt-5.4-mini",
+            MODE_LOW, "Low", "opencode/hy4-flash-free",
             60_000, 30_000, 16_384,
-            "Model ringan & cepat • timeout 60 dtk • output 16 KB"
+            "Model gratis cepat • output 16 KB"
         ),
         MODE_MEDIUM to Preset(
-            MODE_MEDIUM, "Medium", "xingchi/gpt-6.1-sol",
+            MODE_MEDIUM, "Medium", "opencode/mimo-v2.6-flash-free",
             180_000, 90_000, 51_200,
-            "Seimbang • timeout 180 dtk • output 50 KB"
+            "Seimbang • output 50 KB"
         ),
         MODE_HIGH to Preset(
-            MODE_HIGH, "High", "xingchi/gpt-6.3-astra",
+            MODE_HIGH, "High", "opencode/nemotron-3.5-super-vl-free",
             600_000, 300_000, 102_400,
-            "Paling kuat • timeout 600 dtk • output 100 KB"
+            "Paling kuat • output 100 KB"
         )
     )
 
     val MODEL_OPTIONS = listOf(
-        "xingchi/gpt-6.3-astra",
-        "xingchi/gpt-6.2-sol",
-        "xingchi/gpt-6.2-astra",
-        "xingchi/gpt-6.1-terra",
-        "xingchi/gpt-6.1-sol",
-        "xingchi/gpt-6-sol",
-        "xingchi/gpt-6",
-        "xingchi/gpt-6-astra",
-        "xingchi/gpt-5.6-sol",
-        "xingchi/gpt-5.6-terra",
-        "xingchi/gpt-5.6-luna",
-        "xingchi/gpt-6-luna",
-        "xingchi/gpt-5.5",
-        "xingchi/gpt-5.4",
-        "xingchi/gpt-5.4-mini",
-        "xingchi/gpt-5.3-codex-spark",
-        "xingchi/codex-mini-latest"
+        "opencode/hy4-flash-free",
+        "opencode/deepseek-v4.1-flash-free",
+        "opencode/flint-v1.1-free",
+        "opencode/iceman-free",
+        "opencode/mimo-v2.6-flash-free",
+        "opencode/muse-ember-1.1-free",
+        "opencode/nemotron-3.5-lightning-free",
+        "opencode/nemotron-3.5-super-vl-free",
+        "opencode/subq-savant-1.4-free",
+        "opencode/big-pickle"
     )
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -87,18 +80,6 @@ object Prefs {
     var Context.autoStart: Boolean
         get() = prefs(this).getBoolean("auto_start", true)
         set(value) = prefs(this).edit().putBoolean("auto_start", value).apply()
-
-    var Context.apiKey: String
-        get() = prefs(this).getString("api_key", "") ?: ""
-        set(value) = prefs(this).edit().putString("api_key", value).apply()
-
-    var Context.baseURL: String
-        get() = prefs(this).getString("base_url", "https://api.xingchiapi.com/v1") ?: "https://api.xingchiapi.com/v1"
-        set(value) = prefs(this).edit().putString("base_url", value).apply()
-
-    var Context.onboardingDone: Boolean
-        get() = prefs(this).getBoolean("onboarding_done", false)
-        set(value) = prefs(this).edit().putBoolean("onboarding_done", value).apply()
 
     fun preset(ctx: Context): Preset = PRESETS[ctx.connectMode] ?: PRESETS.getValue(MODE_MEDIUM)
 

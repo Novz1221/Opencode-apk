@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.text.InputType
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
@@ -20,8 +19,6 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import com.novz1221.opencodeapk.Prefs.apiKey
-import com.novz1221.opencodeapk.Prefs.baseURL
 import com.novz1221.opencodeapk.Prefs.connectMode
 import com.novz1221.opencodeapk.Prefs.notificationsEnabled
 import com.novz1221.opencodeapk.Prefs.selectedModel
@@ -35,24 +32,16 @@ class SettingsActivity : Activity() {
     private lateinit var modeGroup: RadioGroup
     private lateinit var modeDesc: TextView
     private lateinit var modelSpinner: Spinner
-    private lateinit var keyEdit: EditText
-    private lateinit var urlEdit: EditText
     private lateinit var portEdit: EditText
     private lateinit var notifyCheck: CheckBox
     private lateinit var statusText: TextView
     private var currentMode = Prefs.MODE_MEDIUM
     private val spinnerValues = mutableListOf<String>()
     private val modeIds = mapOf(
-        Prefs.MODE_LOW to ViewId.LOW,
-        Prefs.MODE_MEDIUM to ViewId.MEDIUM,
-        Prefs.MODE_HIGH to ViewId.HIGH
+        Prefs.MODE_LOW to 9101,
+        Prefs.MODE_MEDIUM to 9102,
+        Prefs.MODE_HIGH to 9103
     )
-
-    private object ViewId {
-        const val LOW = 9101
-        const val MEDIUM = 9102
-        const val HIGH = 9103
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,10 +57,10 @@ class SettingsActivity : Activity() {
         }
 
         root.addView(sectionTitle("Pengaturan OpenCode", 21f))
-        root.addView(note("Semua berjalan mandiri di aplikasi ini. Perubahan akan menerapkan ulang konfigurasi & menyalakan ulang server."))
+        root.addView(note("Memakai model gratis bawaan official OpenCode — tidak butuh API key atau login, sama seperti menjalankan `opencode` di Termux."))
 
         root.addView(sectionTitle("Connect Mode", 16f))
-        root.addView(note("Preset gabungan model + timeout + batas output."))
+        root.addView(note("Preset model gratis + batas output."))
         modeGroup = RadioGroup(this).apply { orientation = LinearLayout.VERTICAL }
         Prefs.PRESETS.forEach { (key, preset) ->
             modeGroup.addView(RadioButton(this).apply {
@@ -90,53 +79,30 @@ class SettingsActivity : Activity() {
             val key = modeIds.entries.firstOrNull { it.value == checkedId }?.key ?: return@setOnCheckedChangeListener
             currentMode = key
             modeDesc.text = "Preset ${Prefs.PRESETS.getValue(key).label}: model ${Prefs.PRESETS.getValue(key).model}"
-            if (modelSpinner.selectedItemPosition == 0) {
-                modelSpinner.setSelection(0)
-            }
+            if (modelSpinner.selectedItemPosition == 0) modelSpinner.setSelection(0)
         }
 
-        root.addView(sectionTitle("Model", 16f))
+        root.addView(sectionTitle("Model Gratis OpenCode", 16f))
         spinnerValues.clear()
         spinnerValues.add("")
         spinnerValues.addAll(Prefs.MODEL_OPTIONS)
-        val labels = spinnerValues.map { if (it.isBlank()) "Ikuti preset Connect Mode" else it }
+        spinnerValues.add(Prefs.DEFAULT_MODEL)
+        val labels = spinnerValues.map {
+            when (it) {
+                "" -> "Ikuti preset Connect Mode"
+                Prefs.DEFAULT_MODEL -> "Default OpenCode (tidak diatur)"
+                else -> it
+            }
+        }
         modelSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, labels)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(this@SettingsActivity, 10) }
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(this@SettingsActivity, 10) }
         }
         root.addView(modelSpinner)
 
-        root.addView(sectionTitle("Provider & API Key", 16f))
-        urlEdit = EditText(this).apply {
-            hint = "https://api.xingchiapi.com/v1"
-            setTextColor(getColor(R.color.accent_strong))
-            setHintTextColor(getColor(R.color.muted))
-            setBackgroundColor(getColor(R.color.surface_alt))
-            setPadding(dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10))
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(this@SettingsActivity, 8) }
-        }
-        keyEdit = EditText(this).apply {
-            hint = "API key (sk-…)"
-            setTextColor(getColor(R.color.accent_strong))
-            setHintTextColor(getColor(R.color.muted))
-            setBackgroundColor(getColor(R.color.surface_alt))
-            setPadding(dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10))
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(this@SettingsActivity, 6) }
-        }
-        root.addView(note("Opsional — kosongkan untuk memakai Connect / provider bawaan OpenCode"))
-        root.addView(note("Base URL (OpenAI-compatible)"))
-        root.addView(urlEdit)
-        root.addView(note("API Key — tersimpan hanya di perangkat ini"))
-        root.addView(keyEdit)
-
         root.addView(sectionTitle("Server & Notifikasi", 16f))
         portEdit = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
             setText(serverPort.toString())
             setTextColor(getColor(R.color.accent_strong))
             setBackgroundColor(getColor(R.color.surface_alt))
@@ -183,8 +149,6 @@ class SettingsActivity : Activity() {
             gravity = Gravity.START
         }
         toolsRow.addView(compact(this, "Tes Koneksi").apply { setOnClickListener { testConnection() } })
-        toolsRow.addView(compact(this, "Connect OpenCode").apply { setOnClickListener { performConnect("OpenCode") } })
-        toolsRow.addView(compact(this, "Integrasi Lain").apply { setOnClickListener { showTargetChooser() } })
         root.addView(toolsRow)
 
         scroll.addView(root)
@@ -218,8 +182,6 @@ class SettingsActivity : Activity() {
         val saved = selectedModel
         val pos = if (saved.isBlank()) 0 else spinnerValues.indexOf(saved).coerceAtLeast(0)
         modelSpinner.setSelection(pos)
-        urlEdit.setText(baseURL)
-        keyEdit.setText(apiKey)
         notifyCheck.isChecked = notificationsEnabled
     }
 
@@ -229,15 +191,7 @@ class SettingsActivity : Activity() {
             Toast.makeText(this, "Port tidak valid", Toast.LENGTH_SHORT).show()
             return
         }
-        val key = keyEdit.text.toString().trim()
-        val url = urlEdit.text.toString().trim()
-        if (url.isBlank() || !url.startsWith("http")) {
-            Toast.makeText(this, "Base URL tidak valid", Toast.LENGTH_SHORT).show()
-            return
-        }
         serverPort = port
-        apiKey = key
-        baseURL = url
         connectMode = currentMode
         selectedModel = spinnerValues.getOrNull(modelSpinner.selectedItemPosition).orEmpty()
         notificationsEnabled = notifyCheck.isChecked
@@ -247,72 +201,6 @@ class SettingsActivity : Activity() {
         statusText.text = "Konfigurasi disimpan. Menyalakan ulang OpenCode…"
         setResult(RESULT_OK)
         finish()
-    }
-
-    private fun showTargetChooser() {
-        statusText.text = "Mengambil daftar integrasi…"
-        Thread {
-            val targets = runCatching { RuntimeManager.authTargets(this) }
-                .getOrDefault(emptyList())
-            runOnUiThread {
-                statusText.text = ""
-                val items = (targets + "Ketik ID/name manual…").toTypedArray()
-                android.app.AlertDialog.Builder(this)
-                    .setTitle("Integrasi Lain")
-                    .setMessage("Pilih provider/integrasi untuk login:")
-                    .setItems(items) { _, which ->
-                        if (which == items.size - 1) showManualTargetDialog()
-                        else performConnect(items[which])
-                    }
-                    .setNegativeButton("Batal", null)
-                    .show()
-            }
-        }.start()
-    }
-
-    private fun showManualTargetDialog() {
-        val input = EditText(this).apply {
-            hint = "contoh: OpenCode atau openai"
-            setTextColor(getColor(R.color.accent_strong))
-            setHintTextColor(getColor(R.color.muted))
-            setBackgroundColor(getColor(R.color.surface_alt))
-            setPadding(dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 12), dp(this@SettingsActivity, 10))
-        }
-        android.app.AlertDialog.Builder(this)
-            .setTitle("ID / Nama Integrasi")
-            .setView(input)
-            .setPositiveButton("Connect") { _, _ ->
-                performConnect(input.text.toString().trim())
-            }
-            .setNegativeButton("Batal", null)
-            .show()
-    }
-
-    private fun performConnect(target: String) {
-        if (target.isBlank()) return
-        statusText.text = "Menghubungkan $target…"
-        Thread {
-            val output = runCatching { RuntimeManager.authLogin(this, target) }
-                .getOrDefault("Gagal menjalankan auth login $target.")
-            runOnUiThread {
-                statusText.text = "Output Connect ($target):"
-                val url = Regex("https?://[^\\s\\]\\)]+").find(output)?.value
-                val dialog = android.app.AlertDialog.Builder(this)
-                    .setTitle("Connect $target")
-                    .setMessage(output.take(1400))
-                    .setPositiveButton("Tutup", null)
-                if (url != null) {
-                    dialog.setNeutralButton("Buka Browser") { _, _ ->
-                        try {
-                            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-                        } catch (_: Exception) {
-                            Toast.makeText(this, "Tidak ada browser", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-                dialog.show()
-            }
-        }.start()
     }
 
     private fun testConnection() {

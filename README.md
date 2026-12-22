@@ -1,54 +1,39 @@
 # OpenCode APK (Mandiri)
 
-> Aplikasi Android **mandiri** untuk [OpenCode](https://opencode.ai): Bundel Bun + OpenCode langsung di dalam satu APK, menampilkan **WebUI OpenCode asli** dari server lokal, **tanpa Termux**.
+> Aplikasi Android **mandiri** untuk [OpenCode](https://opencode.ai): Bundel Bun + OpenCode langsung di dalam satu APK, menampilkan **WebUI OpenCode asli** dari server lokal, **tanpa Termux, tanpa API key, tanpa login**.
 > Bukan produk resmi dari tim OpenCode dan tidak berafiliasi dengan mereka.
 
-Install → buka → animasi loading fluid → langsung masuk **WebUI OpenCode asli** (bukan UI tiruan). Bisa dipakai dengan Connect / provider bawaan OpenCode tanpa menu awal isi API key; API key custom opsional lewat ⚙. Notifikasi muncul saat tugas selesai.
+Install → buka → animasi loading fluid → langsung pakai **model gratis bawaan official OpenCode** (sama seperti menjalankan `opencode` biasa di Termux).
 
 ## Fitur
 
-- **Satu APK, tanpa Termux**: runtime `bun` v1.5.0 + `opencode` v2.6.7 (sudah dipangkas dari file desktop/platform lain) + library ICU dibundel di aset, diekstrak sekali ke penyimpanan aplikasi pada peluncuran pertama. Tidak butuh izin `RUN_COMMAND`, `allow-external-apps`, atau *Draw over other apps*.
-- **WebUI OpenCode asli di dalam aplikasi**: `opencode serve` lokal (`127.0.0.1`) disajikan di WebView dengan Basic auth otomatis, lengkap dengan sidebar sesi, chat, tool, dan file picker — tampilan persis seperti OpenCode di browser.
-- **Tanpa setup awal**: langsung masuk WebUI; tombol **Connect OpenCode** di ⚙ menjalankan `opencode auth login OpenCode` (satu klik). Field API key & Base URL di ⚙ bersifat opsional (kosong = pakai Connect/default OpenCode), dan **tidak pernah** masuk ke repo.
-- **Connect Mode Low / Medium / High** — preset model + timeout + batas output:
-  | Mode | Model default | Timeout penuh | Header timeout | Output tool |
-  | --- | --- | --- | --- | --- |
-  | Low | `xingchi/gpt-5.4-mini` | 60 dtk | 30 dtk | 16 KB |
-  | Medium | `xingchi/gpt-6.1-sol` | 180 dtk | 90 dtk | 50 KB |
-  | High | `xingchi/gpt-6.3-astra` | 600 dtk | 300 dtk | 100 KB |
-- **Pemilih Model**: 19 model katalog `xingchi`, atau ikuti preset Connect Mode.
-- **Native Rust (`libocnative.so`)**: seluruh HTTP loopback ke `opencode serve`, Basic auth, dan parsing session aktif/judul sesi ditangani Rust (`opt-level="z"`, LTO, strip), bukan `HttpURLConnection` Kotlin.
-- **Animasi fluid** di layar loading (Canvas Bezier, otomatis berhenti saat view disembunyikan & menghormati *Reduce animation* Android).
-- **Notifikasi saat tugas selesai**: foreground service memantau `/api/session/active` lewat Rust; notifikasi menampilkan judul sesi dan membuka aplikasi saat diketuk.
+- **Satu APK, tanpa Termux & tanpa login**: runtime `bun` v1.5.0 (official static Android) + `opencode` v2.6.7 dibundel langsung; `libbun.so` dipasang di `nativeLibraryDir` agar bisa dieksekusi Android. Tidak butuh izin `RUN_COMMAND`, `allow-external-apps`, API key, atau Connect.
+- **Model gratis official OpenCode**: config default memakai model `opencode/*` gratis tanpa provider custom. Pilihan Connect Mode & Model tersedia di ⚙.
+- **WebUI OpenCode asli**: `opencode serve` lokal (`127.0.0.1`) ditampilkan di WebView dengan Basic auth otomatis — sidebar sesi, chat, tool, file picker, tampilan persis seperti OpenCode di browser.
+- **Connect Mode Low / Medium / High** — preset model gratis + batas output:
+  | Mode | Model default | Output tool |
+  | --- | --- | --- |
+  | Low | `opencode/hy4-flash-free` | 16 KB |
+  | Medium | `opencode/mimo-v2.6-flash-free` | 50 KB |
+  | High | `opencode/nemotron-3.5-super-vl-free` | 100 KB |
+- **Pemilih Model**: 10 model gratis `opencode/*` atau default OpenCode.
+- **Native Rust (`libocnative.so`)**: HTTP loopback & deteksi sesi aktif untuk notifikasi ditangani Rust (`opt-level="z"`, LTO, strip).
+- **Animasi fluid** di layar loading (Canvas Bezier, berhenti otomatis saat tersembunyi & menghormati *Reduce animation* Android).
+- **Notifikasi saat tugas selesai**: foreground service memantau `/api/session/active` lewat Rust; klik notifikasi membuka aplikasi.
 
 ## Persyaratan
 
 - Android 7.0+ (API 24), **ARM64 (64-bit)**
-- ± 200 MB ruang kosong untuk ekstrak runtime sekali (+ ruang untuk sesi/cache OpenCode)
-- Koneksi internet untuk mengirim prompt ke provider AI (server `opencode serve` sendiri berjalan lokal di `127.0.0.1`)
+- ± 200 MB ruang kosong untuk ekstrak runtime sekali (+ sesi/cache OpenCode)
 
 ## Build di GitHub Actions
 
-Workflow `.github/workflows/build.yml` berjalan otomatis pada `push` ke `main` atau lewat **Actions → Build & Upload APK → Run workflow**:
+Workflow `.github/workflows/build.yml` berjalan pada `push` ke `main` atau **Actions → Build & Upload APK → Run workflow**:
 
-1. Unduh `.deb` Termux (`bun`, `opencode`, `libicu`, `libc++`) lalu pangkas file yang tidak dipakai Android ARM64 dan kemas ke `opencode.pack`.
+1. Unduh Bun official static Android & paket `opencode` Termux, pangkas file desktop/platform lain, rewrite path JS absolut ke relatif, kemas `opencode.pack`.
 2. Kompilasi `libocnative.so` (Rust + NDK) untuk `arm64-v8a`.
-3. Build `assembleRelease` dengan keystore sementara.
+3. Build `assembleRelease` (`extractNativeLibs=true`) dengan keystore sementara.
 4. Upload APK ke **Pixeldrain** memakai GitHub Secret `PIXELDRAIN_API_KEY`, tampilkan tautan di *Actions run summary*, dan lampirkan sebagai artifact.
-
-### Build terbaru (v2.1.1 — WebUI OpenCode asli + runtime mandiri)
-
-- **Pixeldrain:** https://pixeldrain.com/u/uFo9c74L
-- **Unduh langsung:** https://pixeldrain.com/api/file/uFo9c74L
-- **File:** `Opencode-apk-v2.1.1.apk` (~94 MB, tanpa Termux, WebUI asli, animasi fluid, Rust bridge, auto-service dimatikan)
-- **SHA-256:** `c84fdbfc6147e2d422b7a4a94a1963861eed5997f2b7eff0da940e84bf5c7899`
-
-Riwayat: v2.1.0 https://pixeldrain.com/u/jW6ZuFeP · v2.0.4 https://pixeldrain.com/u/2B2kGEqG · v2.0.3 https://pixeldrain.com/u/mxbpRTiR
-
-## Catatan keamanan
-
-- API key Pixeldrain hanya sebagai GitHub Actions Secret, tidak di kode/repo.
-- API key pengguna disimpan lokal di SharedPreferences & `opencode.json` privat aplikasi, tidak dikirim ke server lain selain Base URL provider yang dipilih pengguna.
 
 ## Lisensi
 
