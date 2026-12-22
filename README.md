@@ -48,14 +48,17 @@ Build dilakukan **di GitHub**, bukan di HP. Workflow `.github/workflows/build.ym
 4. Mengunggah `Opencode-apk-v1.0.0.apk` ke **Pixeldrain** memakai GitHub Secret `PIXELDRAIN_API_KEY`.
 5. Menampilkan tautan unduhan di *Actions run summary* dan melampirkan APK sebagai artifact.
 
-### Build terbaru (v1.1.0 — animasi fluid + native Rust)
+### Build terbaru (v1.2.1 — UI chat native + Rust, tanpa WebView)
 
-- **Halaman unduh Pixeldrain:** https://pixeldrain.com/u/W6EPVpoP
-- **Unduh langsung:** https://pixeldrain.com/api/file/W6EPVpoP
-- **Nama file:** `Opencode-apk-v1.1.0.apk` (2,4 MB, includes `libocnative.so` arm64-v8a / armeabi-v7a / x86_64)
-- **SHA-256:** `9e6c1059fd153ba8ac4bbedeae5387d74b993ccff3e6418dc299041b9eea4047`
+- **Halaman unduh Pixeldrain:** https://pixeldrain.com/u/4GntQLG9
+- **Unduh langsung:** https://pixeldrain.com/api/file/4GntQLG9
+- **Nama file:** `Opencode-apk-v1.2.1.apk` (2,4 MB, `libocnative.so` arm64-v8a / armeabi-v7a / x86_64)
+- **SHA-256:** `8694fc2e54bf4e834e19770b87e089c62dbb343fcd7829b5cb8e1e057fa91290`
 
-Build sebelumnya (v1.0.0): https://pixeldrain.com/u/mS2GRRj8
+Riwayat:
+- v1.2.0: https://pixeldrain.com/u/7ChZSWLv (perbaikan nama symbol JNI ada di v1.2.1)
+- v1.1.0: https://pixeldrain.com/u/W6EPVpoP
+- v1.0.0: https://pixeldrain.com/u/mS2GRRj8
 
 Setiap kali kode di-`push` ke `main`, workflow otomatis membuat build baru dan mengunggahnya ke Pixeldrain (tautan terbaru selalu ada di *Actions run summary*).
 
