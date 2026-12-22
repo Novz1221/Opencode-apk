@@ -183,7 +183,8 @@ class SettingsActivity : Activity() {
             gravity = Gravity.START
         }
         toolsRow.addView(compact(this, "Tes Koneksi").apply { setOnClickListener { testConnection() } })
-        toolsRow.addView(compact(this, "Connect OpenCode").apply { setOnClickListener { runConnect() } })
+        toolsRow.addView(compact(this, "Connect OpenCode").apply { setOnClickListener { performConnect("OpenCode") } })
+        toolsRow.addView(compact(this, "Integrasi Lain").apply { setOnClickListener { showTargetChooser() } })
         root.addView(toolsRow)
 
         scroll.addView(root)
@@ -248,7 +249,7 @@ class SettingsActivity : Activity() {
         finish()
     }
 
-    private fun runConnect() {
+    private fun showTargetChooser() {
         statusText.text = "Mengambil daftar integrasi…"
         Thread {
             val targets = runCatching { RuntimeManager.authTargets(this) }
@@ -257,8 +258,8 @@ class SettingsActivity : Activity() {
                 statusText.text = ""
                 val items = (targets + "Ketik ID/name manual…").toTypedArray()
                 android.app.AlertDialog.Builder(this)
-                    .setTitle("Connect OpenCode")
-                    .setMessage("Pilih integrasi untuk login (opencode auth login <target>):")
+                    .setTitle("Integrasi Lain")
+                    .setMessage("Pilih provider/integrasi untuk login:")
                     .setItems(items) { _, which ->
                         if (which == items.size - 1) showManualTargetDialog()
                         else performConnect(items[which])
