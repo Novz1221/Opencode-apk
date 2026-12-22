@@ -48,12 +48,14 @@ Build dilakukan **di GitHub**, bukan di HP. Workflow `.github/workflows/build.ym
 4. Mengunggah `Opencode-apk-v1.0.0.apk` ke **Pixeldrain** memakai GitHub Secret `PIXELDRAIN_API_KEY`.
 5. Menampilkan tautan unduhan di *Actions run summary* dan melampirkan APK sebagai artifact.
 
-### Build terbaru (v1.0.0)
+### Build terbaru (v1.1.0 — animasi fluid + native Rust)
 
-- **Halaman unduh Pixeldrain:** https://pixeldrain.com/u/mS2GRRj8
-- **Unduh langsung:** https://pixeldrain.com/api/file/mS2GRRj8
-- **Nama file:** `Opencode-apk-v1.0.0.apk` (1,5 MB)
-- **SHA-256:** `6b2f271635784d80eb148481dc580a6de4a95409e5762c640b232c4e583133bd`
+- **Halaman unduh Pixeldrain:** https://pixeldrain.com/u/W6EPVpoP
+- **Unduh langsung:** https://pixeldrain.com/api/file/W6EPVpoP
+- **Nama file:** `Opencode-apk-v1.1.0.apk` (2,4 MB, includes `libocnative.so` arm64-v8a / armeabi-v7a / x86_64)
+- **SHA-256:** `9e6c1059fd153ba8ac4bbedeae5387d74b993ccff3e6418dc299041b9eea4047`
+
+Build sebelumnya (v1.0.0): https://pixeldrain.com/u/mS2GRRj8
 
 Setiap kali kode di-`push` ke `main`, workflow otomatis membuat build baru dan mengunggahnya ke Pixeldrain (tautan terbaru selalu ada di *Actions run summary*).
 
