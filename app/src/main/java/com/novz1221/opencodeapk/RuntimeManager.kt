@@ -2,6 +2,9 @@ package com.novz1221.opencodeapk
 
 import android.content.Context
 import android.content.res.AssetManager
+import com.novz1221.opencodeapk.Prefs.apiKey
+import com.novz1221.opencodeapk.Prefs.baseURL
+import com.novz1221.opencodeapk.Prefs.connectMode
 import com.novz1221.opencodeapk.Prefs.serverPort
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -29,7 +32,7 @@ object RuntimeManager {
 
     fun bunPath(ctx: Context) = File(runtimeDir(ctx), "bun")
     fun indexJs(ctx: Context) = File(root(ctx), "index.js")
-    fun configPath(ctx: Context) = File(home(ctx), ".config", "opencode", "opencode.json")
+    fun configPath(ctx: Context) = File(File(File(home(ctx), ".config"), "opencode"), "opencode.json")
     fun libDir(ctx: Context) = File(runtimeDir(ctx), "lib")
 
     fun isReady(ctx: Context): Boolean {
@@ -172,9 +175,9 @@ object RuntimeManager {
             "HOME" to home(ctx).absolutePath,
             "TMPDIR" to ctx.cacheDir.absolutePath,
             "XDG_CONFIG_HOME" to File(home(ctx), ".config").absolutePath,
-            "XDG_DATA_HOME" to File(home(ctx), ".local", "share").absolutePath,
+            "XDG_DATA_HOME" to File(File(home(ctx), ".local"), "share").absolutePath,
             "XDG_CACHE_HOME" to File(home(ctx), ".cache").absolutePath,
-            "XDG_STATE_HOME" to File(home(ctx), ".local", "state").absolutePath,
+            "XDG_STATE_HOME" to File(File(home(ctx), ".local"), "state").absolutePath,
             "BUN_INSTALL_CACHE_DIR" to File(ctx.cacheDir, "bun").absolutePath,
             "OPENCODE_DISABLE_AUTOUPDATE" to "1",
             "OPENCODE_PTY_SOCKET_DIR" to ctx.cacheDir.absolutePath,

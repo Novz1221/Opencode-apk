@@ -112,7 +112,7 @@ class OnboardingActivity : Activity() {
         }
         root.addView(modeGroup)
 
-        spinnerValues = mutableListOf("") + Prefs.MODEL_OPTIONS.toMutableList()
+        spinnerValues = (listOf("") + Prefs.MODEL_OPTIONS).toMutableList()
         val labels = spinnerValues.map { if (it.isBlank()) "Ikuti preset Connect Mode" else it }
         modelSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@OnboardingActivity, android.R.layout.simple_spinner_dropdown_item, labels)
