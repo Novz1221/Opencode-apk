@@ -177,17 +177,17 @@ jobs:
           echo "--- APK native libs ---"
           unzip -l app/build/outputs/apk/release/app-release.apk | grep 'lib/arm64-v8a/' || true
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Opencode-apk-v2.2.1.apk
-          ls -lh dist/Opencode-apk-v2.2.1.apk
-          sha256sum dist/Opencode-apk-v2.2.1.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Opencode-apk-v2.2.2.apk
+          ls -lh dist/Opencode-apk-v2.2.2.apk
+          sha256sum dist/Opencode-apk-v2.2.2.apk
 
       - name: Upload APK to Pixeldrain
         env:
           PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
         run: |
           RESP=$(curl -fsS -u ":$PIXELDRAIN_API_KEY" \
-            -T dist/Opencode-apk-v2.2.1.apk \
-            "https://pixeldrain.com/api/file/Opencode-apk-v2.2.1.apk")
+            -T dist/Opencode-apk-v2.2.2.apk \
+            "https://pixeldrain.com/api/file/Opencode-apk-v2.2.2.apk")
           echo "$RESP"
           ID=$(printf '%s' "$RESP" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
           echo "PIXELDRAIN_URL=https://pixeldrain.com/u/$ID" >> "$GITHUB_ENV"
@@ -199,12 +199,12 @@ jobs:
             echo "## OpenCode APK mandiri siap 🚀"
             echo ""
             echo "- **Pixeldrain:** $PIXELDRAIN_URL"
-            echo "- **File:** \`Opencode-apk-v2.2.1.apk\`"
+            echo "- **File:** \`Opencode-apk-v2.2.2.apk\`"
             echo "- **File ID:** \`$PIXELDRAIN_ID\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Attach APK to workflow run
         uses: actions/upload-artifact@v4
         with:
-          name: Opencode-apk-v2.2.1
-          path: dist/Opencode-apk-v2.2.1.apk
+          name: Opencode-apk-v2.2.2
+          path: dist/Opencode-apk-v2.2.2.apk

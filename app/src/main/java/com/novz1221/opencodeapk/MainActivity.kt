@@ -40,6 +40,7 @@ import com.novz1221.opencodeapk.Prefs.serverPassword
 import com.novz1221.opencodeapk.Prefs.serverPort
 import com.novz1221.opencodeapk.Ui.compact
 import com.novz1221.opencodeapk.Ui.dp
+import com.novz1221.opencodeapk.Ui.miniButton
 import com.novz1221.opencodeapk.Ui.row
 import com.novz1221.opencodeapk.Ui.style
 import java.util.concurrent.Executors
@@ -79,24 +80,24 @@ class MainActivity : Activity() {
 
         val header = row(this).apply {
             setBackgroundColor(getColor(R.color.surface))
-            setPadding(dp(this@MainActivity, 12), dp(this@MainActivity, 10), dp(this@MainActivity, 8), dp(this@MainActivity, 10))
+            setPadding(dp(this@MainActivity, 8), dp(this@MainActivity, 4), dp(this@MainActivity, 6), dp(this@MainActivity, 4))
         }
-        val title = TextView(this).style(17f, getColor(R.color.accent_strong), bold = true).apply {
+        val title = TextView(this).style(13f, getColor(R.color.accent_strong), bold = true).apply {
             text = "OpenCode"
         }
-        statusView = TextView(this).style(11f, getColor(R.color.muted), gravity = Gravity.END).apply {
+        statusView = TextView(this).style(9.5f, getColor(R.color.muted), gravity = Gravity.END).apply {
             text = "● menyiapkan"
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
-                setMargins(dp(this@MainActivity, 8), 0, dp(this@MainActivity, 8), 0)
+                setMargins(dp(this@MainActivity, 6), 0, dp(this@MainActivity, 4), 0)
             }
             setOnClickListener { openSettings() }
         }
         header.addView(title)
         header.addView(statusView)
-        header.addView(compact(this, "⌨").apply { setOnClickListener { toggleKeyboard() } })
-        header.addView(compact(this, "📋").apply { setOnClickListener { pasteFromClipboard() } })
-        header.addView(compact(this, "↻").apply { setOnClickListener { startRuntime() } })
-        header.addView(compact(this, "⚙").apply { setOnClickListener { openSettings() } })
+        header.addView(miniButton(this, "⌨").apply { setOnClickListener { toggleKeyboard() } })
+        header.addView(miniButton(this, "📋").apply { setOnClickListener { pasteFromClipboard() } })
+        header.addView(miniButton(this, "↻").apply { setOnClickListener { startRuntime() } })
+        header.addView(miniButton(this, "⚙").apply { setOnClickListener { openSettings() } })
 
         val content = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)

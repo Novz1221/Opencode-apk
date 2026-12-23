@@ -41,4 +41,19 @@ object Ui {
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { setMargins(dp(ctx, 6), 0, 0, 0) }
     }
+
+    fun miniButton(ctx: Context, label: String): Button = Button(ctx).apply {
+        text = label
+        textSize = 11f
+        setTextColor(ctx.getColor(R.color.accent_strong))
+        setBackgroundColor(ctx.getColor(R.color.surface_alt))
+        val pad = dp(ctx, 7)
+        setPadding(pad, dp(ctx, 3), pad, dp(ctx, 3))
+        minWidth = 0
+        minHeight = 0
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { setMargins(dp(ctx, 3), 0, 0, 0) }
+    }
 }
