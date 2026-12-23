@@ -35,12 +35,14 @@ Workflow `.github/workflows/build.yml` berjalan pada `push` ke `main` atau **Act
 3. Build `assembleRelease` (`extractNativeLibs=true`) dengan keystore sementara.
 4. Upload APK ke **Pixeldrain** memakai GitHub Secret `PIXELDRAIN_API_KEY`, tampilkan tautan di *Actions run summary*, dan lampirkan sebagai artifact.
 
-### Build terbaru (v2.4.1 — pkg install stabil)
+### Build terbaru (v2.4.2 — pkg install + git wrapper permanen)
 
-- **Pixeldrain:** https://pixeldrain.com/u/nRioSiQe
-- **Unduh langsung:** https://pixeldrain.com/api/file/nRioSiQe
-- **File:** `Opencode-apk-v2.4.1.apk` (~114 MB, `xz`/`liblzma` + alias SONAME `liblzma.so.5`, parser `ar` & `tar` langsung)
-- **SHA-256:** `803c3dc3cf5d92264f2984e30a052b9655aa9a8e12713344cf608b3d1e3c6ca7`
+- **Pixeldrain:** https://pixeldrain.com/u/7Njhk5jb
+- **Unduh langsung:** https://pixeldrain.com/api/file/7Njhk5jb
+- **File:** `Opencode-apk-v2.4.2.apk` (~114 MB, `opencode-pkg.js` dengan resolusi dependency, path remapping, & `ensureGitWrapper`)
+- **SHA-256:** `85dd28363ec11244a3fcaa15d7595f4e268fd1aae510233957f87f1d2eaac303`
+
+Semua perbaikan dari laporan fix on-device sudah diport ke `app/src/main/assets/opencode-pkg.js` & `pkg-wrapper.sh`: dependency otomatis, remap path `data/data/com.termux/files/usr` → `$PREFIX`, tar GNU/pax, `.xz/.gz/.zst`, wrapper `git` + `GIT_*`/`SSL_CERT_*` yang dipulihkan otomatis, dan Terminal memakai `pkg` yang sama.
 
 Fitur v2.3.x:
 - **🐚 Terminal + `pkg install`**: unduh & pasang paket `.deb` dari repo Termux (`git`, `ripgrep`, `gh`, `curl`, dll) memakai `libbusybox.so`, lalu jalankan langsung (mis. `git status`, `gh auth login`) dengan `PREFIX`/`PATH` seperti Termux (`targetSdk 28` agar binary hasil install bisa dieksekusi).
