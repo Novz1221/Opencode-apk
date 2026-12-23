@@ -35,12 +35,14 @@ Workflow `.github/workflows/build.yml` berjalan pada `push` ke `main` atau **Act
 3. Build `assembleRelease` (`extractNativeLibs=true`) dengan keystore sementara.
 4. Upload APK ke **Pixeldrain** memakai GitHub Secret `PIXELDRAIN_API_KEY`, tampilkan tautan di *Actions run summary*, dan lampirkan sebagai artifact.
 
-### Build terbaru (v2.6.0 — ADB/Shizuku + Mic Mengambang)
+### Build terbaru (v2.6.1)
 
-- **Pixeldrain:** https://pixeldrain.com/u/59JmVs8Z
-- **Unduh langsung:** https://pixeldrain.com/api/file/59JmVs8Z
-- **File:** `Opencode-apk-v2.6.0.apk` (~114 MB)
-- **SHA-256:** `f2d779d156ff6673fcde53b7d4ed292b38637bf2d89a525c14203e44ec474c03`
+- **Pixeldrain:** https://pixeldrain.com/u/XU8JQeu2
+- **Unduh langsung:** https://pixeldrain.com/api/file/XU8JQeu2
+- **File:** `Opencode-apk-v2.6.1.apk` (~114 MB)
+- **SHA-256:** `d419834eee6cf543cb141793a69921a07a078d44461ebf3a8f214ecea6de171b`
+
+Perbaikan v2.6.1: status/dialog izin Shizuku lebih jelas (Minta Izin / Buka Shizuku), Mic mengambang otomatis menyalakan server OpenCode bila belum aktif + Toast/notification error saat gagal kirim.
 
 Fitur v2.6.x:
 - **🔌 ADB / Shizuku**: integrasi Shizuku API (`shell` UID, setara akses ADB seperti Shizuku/Brevent) — aktifkan sekali lewat Wireless debugging + aplikasi Shizuku, lalu Terminal 🐚 bisa menjalankan perintah `pm`, `am`, `settings put`, `input`, dll dengan izin shell.
