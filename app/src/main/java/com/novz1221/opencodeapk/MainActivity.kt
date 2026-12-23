@@ -384,9 +384,9 @@ class MainActivity : Activity() {
         web.setHttpAuthUsernamePassword(serverHost, "Secure Area", "opencode", serverPassword)
         web.setHttpAuthUsernamePassword(serverHost, "", "opencode", serverPassword)
         maybeStartMonitor()
-        // Embed Basic auth in the URL so Chromium sends Authorization on the very
-        // first request and all subresources (avoids 401 / ERR_HTTP_RESPONSE_CODE_FAILURE).
-        web.loadUrl("http://opencode:${Uri.encode(serverPassword)}@${serverHost}:${serverPort}/")
+        // Keep the URL free of credentials: the WebUI uses fetch() with relative URLs,
+        // which Chromium rejects if location.href contains user:password@.
+        web.loadUrl("http://${serverHost}:${serverPort}/")
         mainHandler.postDelayed({
             if (!destroyed && !firstPageLoaded) {
                 showSetup(
