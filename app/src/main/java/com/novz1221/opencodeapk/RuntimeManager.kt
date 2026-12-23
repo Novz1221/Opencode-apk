@@ -123,10 +123,16 @@ object RuntimeManager {
         svcFile.writeText(obj.toString(2) + "\n")
     }
 
-    private fun env(ctx: Context): Map<String, String> {
+    fun prefix(ctx: Context) = File(ctx.filesDir, "usr")
+
+    fun shellEnv(ctx: Context): Map<String, String> {
         val lib = ctx.applicationInfo.nativeLibraryDir
+        val prefix = prefix(ctx)
+        val bin = File(prefix, "bin")
+        val usrLib = File(prefix, "lib")
         return mapOf(
             "HOME" to home(ctx).absolutePath,
+            "PREFIX" to prefix.absolutePath,
             "TMPDIR" to ctx.cacheDir.absolutePath,
             "XDG_CONFIG_HOME" to File(home(ctx), ".config").absolutePath,
             "XDG_DATA_HOME" to File(File(home(ctx), ".local"), "share").absolutePath,
@@ -136,9 +142,12 @@ object RuntimeManager {
             "OPENCODE_DISABLE_AUTOUPDATE" to "1",
             "OPENCODE_PASSWORD" to FIXED_PASSWORD,
             "OPENCODE_PTY_SOCKET_DIR" to ctx.cacheDir.absolutePath,
-            "PATH" to lib + ":" + (System.getenv("PATH") ?: "")
+            "TERM" to "xterm-256color",
+            "PATH" to bin.absolutePath + ":" + lib + ":" + (System.getenv("PATH") ?: ""),
+            "LD_LIBRARY_PATH" to usrLib.absolutePath + ":" + lib
         )
     }
+    private fun env(ctx: Context) = shellEnv(ctx)
 
     private fun baseCommand(ctx: Context): List<String> = listOf(
         bunPath(ctx).absolutePath,

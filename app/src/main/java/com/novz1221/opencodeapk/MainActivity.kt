@@ -100,6 +100,9 @@ class MainActivity : Activity() {
         buttons.addView(miniButton(this, "⌨").apply { setOnClickListener { toggleKeyboard() } })
         buttons.addView(miniButton(this, "📋").apply { setOnClickListener { pasteFromClipboard() } })
         buttons.addView(miniButton(this, "🖥").apply { setOnClickListener { requestScreenCapture() } })
+        buttons.addView(miniButton(this, "🐚").apply {
+            setOnClickListener { startActivity(Intent(this@MainActivity, TerminalActivity::class.java)) }
+        })
         buttons.addView(miniButton(this, "↻").apply { setOnClickListener { startRuntime() } })
         buttons.addView(miniButton(this, "⚙").apply { setOnClickListener { openSettings() } })
         header.addView(title)

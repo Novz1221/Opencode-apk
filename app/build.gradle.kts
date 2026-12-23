@@ -14,9 +14,11 @@ android {
     defaultConfig {
         applicationId = "com.novz1221.opencodeapk"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 23
-        versionName = "2.2.4"
+        // Target 28 so app-extracted binaries (git/gh/ripgrep/...) can be executed
+        // from app-private storage, just like Termux does.
+        targetSdk = 28
+        versionCode = 24
+        versionName = "2.3.0"
 
         ndk {
             abiFilters += "arm64-v8a"

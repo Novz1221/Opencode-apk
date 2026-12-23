@@ -1,0 +1,125 @@
+package com.novz1221.opencodeapk
+
+import android.content.Context
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.zip.GZIPInputStream
+
+/** Downloads & extracts Termux .deb packages into app-private $PREFIX (usr/) using bundled busybox. */
+object TermuxPkg {
+    private const val REPO = "https://packages.termux.org/apt/termux-main"
+    private const val INDEX_URL = "$REPO/dists/stable/main/binary-aarch64/Packages.gz"
+
+    private fun http(url: String): java.io.InputStream {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15_000
+        conn.readTimeout = 60_000
+        return conn.inputStream
+    }
+
+    private fun findPackage(name: String): String? {
+        BufferedReader(InputStreamReader(GZIPInputStream(http(INDEX_URL)), Charsets.UTF_8)).use { reader ->
+            var block = StringBuilder()
+            var line: String?
+            while (reader.readLine().also { line = it } != null) {
+                if (line!!.isBlank()) {
+                    if (block.toString().contains("^Package: $name$".toRegex(RegexOption.MULTILINE))) {
+                        return block.toString().lineSequence()
+                            .firstOrNull { it.startsWith("Filename: ") }
+                            ?.removePrefix("Filename: ")?.trim()
+                    }
+                    block.setLength(0)
+                } else {
+                    block.append(line).append('\n')
+                }
+            }
+        }
+        return null
+    }
+
+    private fun runBusybox(ctx: Context, args: List<String>, workDir: File, onLog: (String) -> Unit): Boolean {
+        val bb = File(ctx.applicationInfo.nativeLibraryDir, "libbusybox.so")
+        val cmd = listOf(bb.absolutePath) + args
+        val pb = ProcessBuilder(cmd).directory(workDir).redirectErrorStream(true)
+        pb.environment().putAll(RuntimeManager.shellEnv(ctx))
+        val p = pb.start()
+        BufferedReader(InputStreamReader(p.inputStream, Charsets.UTF_8)).use { r ->
+            var line: String?
+            while (r.readLine().also { line = it } != null) onLog(line ?: "")
+        }
+        return p.waitFor() == 0
+    }
+
+    fun installed(ctx: Context, name: String): Boolean {
+        val marker = File(ctx.filesDir, "usr/.installed/$name")
+        return marker.exists()
+    }
+
+    /** Installs a Termux package by name (e.g. git, ripgrep, gh, curl). */
+    fun install(ctx: Context, name: String, onLog: (String) -> Unit): Boolean {
+        val pkg = name.trim().lowercase()
+        if (!Regex("^[a-z0-9+._-]+$").matches(pkg)) {
+            onLog("Nama paket tidak valid: $name")
+            return false
+        }
+        onLog("Mencari $pkg di repo Termux…")
+        val filename = try {
+            findPackage(pkg)
+        } catch (e: Exception) {
+            onLog("Gagal mengambil index repo: ${e.message}")
+            return false
+        }
+        if (filename == null) {
+            onLog("Paket '$pkg' tidak ditemukan di repo Termux")
+            return false
+        }
+        val work = File(ctx.cacheDir, "deb_$pkg")
+        work.mkdirs()
+        val deb = File(work, "$pkg.deb")
+        onLog("Mengunduh $REPO/$filename …")
+        try {
+            http("$REPO/$filename").use { input -> deb.outputStream().use { it.write(input.readBytes()) } }
+        } catch (e: Exception) {
+            onLog("Gagal mengunduh: ${e.message}")
+            return false
+        }
+        onLog("Mengekstrak $pkg …")
+        if (!runBusybox(ctx, listOf("ar", "x", deb.absolutePath), work, onLog)) {
+            onLog("Gagal membuka arsip ar")
+            return false
+        }
+        val dataTar = listOf("data.tar.xz", "data.tar.zst", "data.tar.gz", "data.tar")
+            .map { File(work, it) }.firstOrNull { it.exists() }
+        if (dataTar == null) {
+            onLog("data.tar tidak ditemukan")
+            return false
+        }
+        val prefix = RuntimeManager.prefix(ctx)
+        prefix.mkdirs()
+        val flag = when {
+            dataTar.name.endsWith(".xz") -> "-xJf"
+            dataTar.name.endsWith(".zst") -> "-x--zstd -f"
+            dataTar.name.endsWith(".gz") -> "-xzf"
+            else -> "-xf"
+        }
+        val args = if (flag.contains(' ')) {
+            listOf("tar", "-x", "--zstd", "-f", dataTar.absolutePath, "-C", prefix.absolutePath)
+        } else {
+            listOf("tar", flag, dataTar.absolutePath, "-C", prefix.absolutePath)
+        }
+        if (!runBusybox(ctx, args, work, onLog)) {
+            onLog("Gagal mengekstrak data.tar")
+            return false
+        }
+        File(prefix, "bin").listFiles()?.forEach { it.setExecutable(true, false) }
+        File(prefix, "lib").listFiles()?.forEach { it.setReadable(true, false) }
+        val marker = File(File(prefix, ".installed"), pkg)
+        marker.parentFile?.mkdirs()
+        marker.writeText(filename)
+        onLog("✓ $pkg terpasang di ${prefix.absolutePath}/bin")
+        return true
+    }
+}

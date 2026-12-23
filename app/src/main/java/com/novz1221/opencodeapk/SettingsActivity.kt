@@ -148,6 +148,9 @@ class SettingsActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(this@SettingsActivity, 8) }
             gravity = Gravity.START
         }
+        toolsRow.addView(compact(this, "🐚 Terminal / Pkg").apply {
+            setOnClickListener { startActivity(Intent(this@SettingsActivity, TerminalActivity::class.java)) }
+        })
         toolsRow.addView(compact(this, "Tes Koneksi").apply { setOnClickListener { testConnection() } })
         toolsRow.addView(compact(this, "📁 Storage").apply { setOnClickListener { requestStorageAccess() } })
         root.addView(toolsRow)

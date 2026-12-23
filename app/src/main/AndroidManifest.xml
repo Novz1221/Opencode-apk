@@ -47,6 +47,11 @@
         </activity>
 
         <activity
+            android:name=".TerminalActivity"
+            android:exported="false"
+            android:label="Terminal" />
+
+        <activity
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="@string/settings_title" />
