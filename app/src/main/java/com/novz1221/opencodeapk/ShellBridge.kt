@@ -26,10 +26,12 @@ object ShellBridge {
     }
 
     fun statusText(ctx: android.content.Context): String = when {
-        isGranted() -> "Shizuku: aktif ✓ (shell/ADB UID)"
+        isGranted() -> "Shizuku: aktif ✓ (shell/ADB UID, v${safeVersion()})"
         binderAlive() -> "Shizuku: Running, tapi izin belum diberikan — buka Shizuku → Aplikasi → izinkan OpenCode APK"
-        else -> "Shizuku: belum Running — buka Shizuku → Start via Wireless debugging"
+        else -> "Shizuku: binder belum terhubung (pingBinder=false). Kalau Shizuku sudah Running, force-stop & buka ulang APK ini."
     }
+
+    private fun safeVersion(): Int = try { Shizuku.getVersion() } catch (_: Throwable) { -1 }
 
     /** Runs a command with shell (ADB) UID when Shizuku is authorized. */
     fun runAsShell(cmd: String, timeoutMs: Long = 20_000): String {

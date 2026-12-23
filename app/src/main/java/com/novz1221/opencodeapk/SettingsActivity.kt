@@ -356,15 +356,22 @@ class SettingsActivity : Activity() {
                 .show()
             return
         }
-        try {
-            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
-            Toast.makeText(this, "Aktifkan Wireless debugging, lalu jalankan Shizuku sekali", Toast.LENGTH_LONG).show()
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/RikkaApps/Shizuku/releases")))
-            } catch (_: Exception) {}
-        }
-        statusText.text = "Butuh Shizuku (aktif sekali lewat Wireless debugging)"
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Shizuku belum terhubung ke APK")
+            .setMessage("Kalau aplikasi Shizuku sudah Running, APK ini perlu di-restart agar binder Shizuku terbaca ulang.\n\nAtau buka Shizuku → Start via Wireless debugging bila belum Running.")
+            .setPositiveButton("Restart APK") { _, _ ->
+                android.os.Process.killProcess(android.os.Process.myPid())
+            }
+            .setNeutralButton("Buka Shizuku") { _, _ ->
+                val i = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+                if (i != null) startActivity(i)
+                else try {
+                    startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                } catch (_: Exception) {}
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
+        statusText.text = ShellBridge.statusText(this)
     }
 
     private fun saveAndApply() {
