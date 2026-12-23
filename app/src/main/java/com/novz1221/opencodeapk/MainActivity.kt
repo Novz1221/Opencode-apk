@@ -3,6 +3,7 @@ package com.novz1221.opencodeapk
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -93,21 +94,10 @@ class MainActivity : Activity() {
             }
             setOnClickListener { openSettings() }
         }
-        val buttons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        buttons.addView(miniButton(this, "⌨").apply { setOnClickListener { toggleKeyboard() } })
-        buttons.addView(miniButton(this, "📋").apply { setOnClickListener { pasteFromClipboard() } })
-        buttons.addView(miniButton(this, "🖥").apply { setOnClickListener { requestScreenCapture() } })
-        buttons.addView(miniButton(this, "🐚").apply {
-            setOnClickListener { startActivity(Intent(this@MainActivity, TerminalActivity::class.java)) }
-        })
-        buttons.addView(miniButton(this, "↻").apply { setOnClickListener { startRuntime() } })
-        buttons.addView(miniButton(this, "⚙").apply { setOnClickListener { openSettings() } })
         header.addView(title)
         header.addView(statusView)
-        header.addView(buttons)
+        header.addView(miniButton(this, "⋮").apply { setOnClickListener { showQuickMenu() } })
+        header.addView(miniButton(this, "⚙").apply { setOnClickListener { openSettings() } })
 
         val content = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
@@ -181,6 +171,31 @@ class MainActivity : Activity() {
     fun requestScreenCapture() {
         val mpm = getSystemService(MediaProjectionManager::class.java)
         startActivityForResult(mpm.createScreenCaptureIntent(), REQ_SCREEN)
+    }
+
+    private fun showQuickMenu() {
+        val items = arrayOf(
+            "⌨  Tampilkan / sembunyikan keyboard",
+            "📋  Tempel dari clipboard",
+            "🖥  Tangkap layar realtime",
+            "🐚  Terminal / Pkg install",
+            "↻  Mulai ulang OpenCode",
+            "⚙  Pengaturan"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Aksi OpenCode")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> toggleKeyboard()
+                    1 -> pasteFromClipboard()
+                    2 -> requestScreenCapture()
+                    3 -> startActivity(Intent(this, TerminalActivity::class.java))
+                    4 -> startRuntime()
+                    5 -> openSettings()
+                }
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
     }
 
     /** Injects Basic auth into WebUI fetch/XHR so no Pair/Connect prompt is needed. */
