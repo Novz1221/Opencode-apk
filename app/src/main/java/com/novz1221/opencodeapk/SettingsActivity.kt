@@ -149,7 +149,9 @@ class SettingsActivity : Activity() {
             gravity = Gravity.START
         }
         toolsRow.addView(compact(this, "Tes Koneksi").apply { setOnClickListener { testConnection() } })
+        toolsRow.addView(compact(this, "📁 Akses Storage").apply { setOnClickListener { requestStorageAccess() } })
         root.addView(toolsRow)
+        root.addView(note("Status storage: " + if (hasStorageAccess()) "aktif ✓ (bisa baca/tulis /sdcard)" else "belum aktif — ketuk 📁 Akses Storage untuk mengizinkan OpenCode membaca folder HP"))
 
         scroll.addView(root)
         setContentView(scroll)
@@ -203,6 +205,42 @@ class SettingsActivity : Activity() {
         finish()
     }
 
+    private fun hasStorageAccess(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            android.os.Environment.isExternalStorageManager()
+        } else {
+            checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun requestStorageAccess() {
+        if (hasStorageAccess()) {
+            Toast.makeText(this, "Akses storage sudah aktif ✓", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val intent = Intent(
+                    android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    android.net.Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            } catch (_: Exception) {
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+        } else {
+            requestPermissions(
+                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                REQ_STORAGE
+            )
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        statusText.text = if (hasStorageAccess()) "Storage: aktif ✓" else "Storage: belum diizinkan"
+    }
+
     private fun testConnection() {
         Thread {
             val online = runCatching { OcNative.isServerOnline(this) }.getOrDefault(false)
@@ -219,11 +257,15 @@ class SettingsActivity : Activity() {
             notifyCheck.isChecked = false
             notificationsEnabled = false
         }
+        if (requestCode == REQ_STORAGE) {
+            statusText.text = if (hasStorageAccess()) "Storage: aktif ✓" else "Storage: ditolak"
+        }
     }
 
     private companion object {
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
         const val REQ_NOTIF = 7101
+        const val REQ_STORAGE = 7102
     }
 }
