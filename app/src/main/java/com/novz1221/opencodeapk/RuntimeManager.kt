@@ -41,6 +41,9 @@ object RuntimeManager {
     }
 
     fun prepare(ctx: Context, onProgress: (String) -> Unit) {
+        // Always refresh the small pkg tool + AGENTS.md from assets on launch,
+        // without re-extracting the large OpenCode runtime bundle.
+        ensurePkgTool(ctx, force = true)
         if (isReady(ctx)) return
         val rt = runtimeDir(ctx)
         rt.mkdirs()
@@ -50,7 +53,6 @@ object RuntimeManager {
         extractAssetZip(ctx.assets, "opencode.pack", root(ctx))
         val bunfig = File(root(ctx), "bunfig.toml")
         if (!bunfig.exists()) bunfig.writeText("")
-        ensurePkgTool(ctx)
         File(rt, "version.txt").writeText(RUNTIME_VERSION)
     }
 
