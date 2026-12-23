@@ -64,6 +64,29 @@ object TermuxPkg {
         return p.waitFor() == 0
     }
 
+    /** Parses a standard Unix `ar` (.deb) archive without depending on busybox ar. */
+    private fun extractAr(deb: File, work: File): File? {
+        val bytes = deb.readBytes()
+        if (bytes.size < 8 || !bytes.copyOfRange(0, 8).contentEquals("!<arch>\n".toByteArray())) return null
+        var pos = 8
+        var found: File? = null
+        while (pos + 60 <= bytes.size) {
+            val header = String(bytes, pos, 60, Charsets.US_ASCII)
+            if (header.substring(58, 60) != "`\n") return found
+            val name = header.substring(0, 16).trim().trimEnd('/')
+            val size = header.substring(48, 58).trim().toIntOrNull() ?: return found
+            val start = pos + 60
+            if (start + size > bytes.size) return found
+            if (name.startsWith("data.tar")) {
+                val out = File(work, name)
+                out.writeBytes(bytes.copyOfRange(start, start + size))
+                found = out
+            }
+            pos = start + size + (size % 2)
+        }
+        return found
+    }
+
     fun installed(ctx: Context, name: String): Boolean {
         val marker = File(ctx.filesDir, "usr/.installed/$name")
         return marker.exists()
@@ -98,14 +121,9 @@ object TermuxPkg {
             return false
         }
         onLog("Mengekstrak $pkg …")
-        if (!runBusybox(ctx, listOf("ar", "x", deb.absolutePath), work, onLog)) {
-            onLog("Gagal membuka arsip ar")
-            return false
-        }
-        val dataTar = listOf("data.tar.xz", "data.tar.zst", "data.tar.gz", "data.tar")
-            .map { File(work, it) }.firstOrNull { it.exists() }
+        val dataTar = extractAr(deb, work)
         if (dataTar == null) {
-            onLog("data.tar tidak ditemukan")
+            onLog("data.tar tidak ditemukan dalam arsip .deb")
             return false
         }
         val prefix = RuntimeManager.prefix(ctx)

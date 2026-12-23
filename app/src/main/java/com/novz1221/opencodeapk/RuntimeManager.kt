@@ -112,16 +112,29 @@ async function main() {
   const res = await fetch(REPO + "/" + file);
   if (!res.ok) throw new Error("Gagal mengunduh: HTTP " + res.status);
   await Bun.write(deb, await res.arrayBuffer());
+  console.log("Mengekstrak " + name + "...");
+  const fs = require("fs");
+  const u8 = new Uint8Array(await Bun.file(deb).arrayBuffer());
+  if (dec.decode(u8.subarray(0, 8)) !== "!<arch>\n") throw new Error("Arsip .deb tidak valid");
+  let pos = 8, tar = null;
+  while (pos + 60 <= u8.length) {
+    const h = dec.decode(u8.subarray(pos, pos + 60));
+    if (h.slice(58, 60) !== "`\n") break;
+    const entry = h.slice(0, 16).trim().replace(/\/$/, "");
+    const size = parseInt(h.slice(48, 58).trim(), 10);
+    const start = pos + 60;
+    if (isNaN(size) || start + size > u8.length) break;
+    if (entry.startsWith("data.tar")) {
+      tar = work + "/" + entry;
+      await Bun.write(tar, u8.subarray(start, start + size));
+    }
+    pos = start + size + (size % 2);
+  }
+  if (!tar) throw new Error("data.tar tidak ditemukan");
   const run = (args) => {
     const p = Bun.spawnSync([BB, ...args], { cwd: work, env: process.env });
     if (p.exitCode !== 0) throw new Error(dec.decode(p.stderr || p.stdout));
   };
-  console.log("Mengekstrak " + name + "...");
-  run(["ar", "x", deb]);
-  const fs = require("fs");
-  const tar = ["data.tar.xz", "data.tar.zst", "data.tar.gz", "data.tar"]
-    .find(f => fs.existsSync(work + "/" + f));
-  if (!tar) throw new Error("data.tar tidak ditemukan");
   const flag = tar.endsWith(".xz") ? "-xJf" : tar.endsWith(".zst") ? "--zstd -x -f" : tar.endsWith(".gz") ? "-xzf" : "-xf";
   run(["tar", ...flag.split(" "), work + "/" + tar, "-C", PREFIX]);
   const bin = PREFIX + "/bin";
