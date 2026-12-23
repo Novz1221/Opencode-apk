@@ -35,14 +35,14 @@ Workflow `.github/workflows/build.yml` berjalan pada `push` ke `main` atau **Act
 3. Build `assembleRelease` (`extractNativeLibs=true`) dengan keystore sementara.
 4. Upload APK ke **Pixeldrain** memakai GitHub Secret `PIXELDRAIN_API_KEY`, tampilkan tautan di *Actions run summary*, dan lampirkan sebagai artifact.
 
-### Build terbaru (v2.1.6)
+### Build terbaru (v2.1.7)
 
-- **Pixeldrain:** https://pixeldrain.com/u/YVcHvVYk
-- **Unduh langsung:** https://pixeldrain.com/api/file/YVcHvVYk
-- **File:** `Opencode-apk-v2.1.6.apk` (~113 MB, sudah menyertakan `bun-app-archive` berisi `index.html` + `/_assets/` WebUI)
-- **SHA-256:** `d4b24aa9e5ca2a94fc92a92923b7df47b90e65da8565c98ea60a2a8cc52fb812`
+- **Pixeldrain:** https://pixeldrain.com/u/ZhHYAknh
+- **Unduh langsung:** https://pixeldrain.com/api/file/ZhHYAknh
+- **File:** `Opencode-apk-v2.1.7.apk` (~113 MB, WebUI lengkap, Basic auth tanpa kredensial di URL)
+- **SHA-256:** `37f6c0d1696e0c5aae6aeb3a27fde232eafa6457efa3395afccfd468cb081bf1`
 
-Riwayat: v2.1.4 https://pixeldrain.com/u/5JAkqPEa · v2.1.3 https://pixeldrain.com/u/bXx8XCAn
+Riwayat: v2.1.6 https://pixeldrain.com/u/YVcHvVYk · v2.1.4 https://pixeldrain.com/u/5JAkqPEa
 
 ## Lisensi
 
