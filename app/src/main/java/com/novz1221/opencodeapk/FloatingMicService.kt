@@ -277,12 +277,12 @@ class FloatingMicService : Service() {
     }
 
     private fun ensureServer(ctx: android.content.Context) {
-        if (Prefs.externalMode) return
+        if (ctx.externalMode) return
         if (OcNative.isServerOnline(ctx)) return
         RuntimeManager.prepare(ctx) {}
         RuntimeManager.applySettings(ctx)
         val pass = RuntimeManager.startServer(ctx) {}
-        if (!pass.isNullOrBlank()) Prefs.serverPassword = pass
+        if (!pass.isNullOrBlank()) ctx.serverPassword = pass
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
