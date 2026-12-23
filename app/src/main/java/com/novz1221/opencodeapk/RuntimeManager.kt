@@ -62,11 +62,11 @@ object RuntimeManager {
         val home = home(ctx)
         bin.mkdirs(); lib.mkdirs(); home.mkdirs()
         val bun = bunPath(ctx).absolutePath
-        val bb = File(ctx.applicationInfo.nativeLibraryDir, "libbusybox.so").absolutePath
+        val xzBin = File(ctx.applicationInfo.nativeLibraryDir, "libxz.so").absolutePath
         val wrapper = File(bin, "pkg")
         wrapper.writeText(
             "#!/system/bin/sh\n" +
-            "export OPENCODE_BUSYBOX=\"$bb\"\n" +
+            "export OPENCODE_XZ=\"$xzBin\"\n" +
             "exec \"$bun\" --smol --no-install --no-env-file --no-warnings \"${File(lib, "opencode-pkg.js").absolutePath}\" \"\$@\"\n"
         )
         wrapper.setExecutable(true, false)
@@ -131,17 +131,52 @@ async function main() {
     pos = start + size + (size % 2);
   }
   if (!tar) throw new Error("data.tar tidak ditemukan");
-  const run = (args) => {
-    const p = Bun.spawnSync([BB, ...args], { cwd: work, env: process.env });
+  let rawTar;
+  if (tar.endsWith(".xz")) {
+    const xz = process.env.OPENCODE_XZ;
+    const p = Bun.spawnSync([xz, "-dc", work + "/" + tar], { env: process.env });
     if (p.exitCode !== 0) throw new Error(dec.decode(p.stderr || p.stdout));
-  };
-  const flag = tar.endsWith(".xz") ? "-xJf" : tar.endsWith(".zst") ? "--zstd -x -f" : tar.endsWith(".gz") ? "-xzf" : "-xf";
-  run(["tar", ...flag.split(" "), work + "/" + tar, "-C", PREFIX]);
-  const bin = PREFIX + "/bin";
-  if (fs.existsSync(bin)) for (const f of fs.readdirSync(bin)) {
-    try { fs.chmodSync(bin + "/" + f, 0o755); } catch (e) {}
+    rawTar = p.stdout;
+  } else {
+    rawTar = new Uint8Array(fs.readFileSync(work + "/" + tar));
   }
-  console.log("OK: " + name + " terpasang di " + bin);
+  const root = require("path").resolve(PREFIX);
+  let pos = 0, longName = null;
+  const field = (u, s, l) => dec.decode(u.subarray(s, s + l)).replace(/\0.*$/, "").trim();
+  const octal = (u, s, l) => parseInt(field(u, s, l), 8) || 0;
+  while (pos + 512 <= rawTar.length) {
+    const h = rawTar.subarray(pos, pos + 512);
+    if (h.every(v => v === 0)) break;
+    const fname = field(h, 0, 100);
+    const size = octal(h, 124, 12);
+    const type = h[156] === 0 ? "0" : String.fromCharCode(h[156]);
+    pos += 512;
+    const end = Math.min(pos + size, rawTar.length);
+    if (size > 0 && pos < end) {
+      if (type === "L") longName = dec.decode(rawTar.subarray(pos, end)).replace(/\0.*$/, "").trim();
+      else {
+        const finalName = longName || fname;
+        longName = null;
+        const dest = require("path").resolve(PREFIX, finalName);
+        if (dest.startsWith(root)) {
+          if (type === "5") fs.mkdirSync(dest, { recursive: true });
+          else if (type === "0") {
+            fs.mkdirSync(require("path").dirname(dest), { recursive: true });
+            fs.writeFileSync(dest, rawTar.subarray(pos, end));
+            fs.chmodSync(dest, 0o755);
+          } else if (type === "2") {
+            const link = field(h, 157, 100);
+            try {
+              fs.mkdirSync(require("path").dirname(dest), { recursive: true });
+              if (!fs.existsSync(dest)) fs.symlinkSync(link, dest);
+            } catch (e) {}
+          }
+        }
+      }
+    }
+    pos += Math.ceil(size / 512) * 512;
+  }
+  console.log("OK: " + name + " terpasang di " + PREFIX + "/bin");
 }
 main().catch(e => { console.error("pkg: " + e.message); process.exit(1); });
 """
@@ -236,7 +271,7 @@ main().catch(e => { console.error("pkg: " + e.message); process.exit(1); });
             "OPENCODE_PASSWORD" to FIXED_PASSWORD,
             "OPENCODE_PTY_SOCKET_DIR" to ctx.cacheDir.absolutePath,
             "TERM" to "xterm-256color",
-            "OPENCODE_BUSYBOX" to File(lib, "libbusybox.so").absolutePath,
+            "OPENCODE_XZ" to File(lib, "libxz.so").absolutePath,
             "PATH" to bin.absolutePath + ":" + lib + ":" + (System.getenv("PATH") ?: ""),
             "LD_LIBRARY_PATH" to usrLib.absolutePath + ":" + lib
         )
