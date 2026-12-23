@@ -50,8 +50,88 @@ object RuntimeManager {
         extractAssetZip(ctx.assets, "opencode.pack", root(ctx))
         val bunfig = File(root(ctx), "bunfig.toml")
         if (!bunfig.exists()) bunfig.writeText("")
+        ensurePkgTool(ctx)
         File(rt, "version.txt").writeText(RUNTIME_VERSION)
     }
+
+    /** Installs a `pkg` command and AGENTS.md so OpenCode can install tools on its own. */
+    private fun ensurePkgTool(ctx: Context) {
+        val prefix = prefix(ctx)
+        val bin = File(prefix, "bin")
+        val lib = File(prefix, "lib")
+        val home = home(ctx)
+        bin.mkdirs(); lib.mkdirs(); home.mkdirs()
+        val bun = bunPath(ctx).absolutePath
+        val bb = File(ctx.applicationInfo.nativeLibraryDir, "libbusybox.so").absolutePath
+        val wrapper = File(bin, "pkg")
+        wrapper.writeText(
+            "#!/system/bin/sh\n" +
+            "export OPENCODE_BUSYBOX=\"$bb\"\n" +
+            "exec \"$bun\" --smol --no-install --no-env-file --no-warnings \"${File(lib, "opencode-pkg.js").absolutePath}\" \"\$@\"\n"
+        )
+        wrapper.setExecutable(true, false)
+        File(lib, "opencode-pkg.js").writeText(PKG_JS)
+        File(home, "AGENTS.md").writeText(
+            "# OpenCode Android Environment\n" +
+            "- Runtime: Bun + official OpenCode with free `opencode/*` models (no API key needed).\n" +
+            "- PREFIX=${prefix.absolutePath}; PATH includes \$PREFIX/bin.\n" +
+            "- To install CLI tools from the Termux repository, run `pkg install <package>`.\n" +
+            "  Examples: `pkg install git`, `pkg install gh`, `pkg install ripgrep`, `pkg install curl`.\n" +
+            "- After installing, run the binary directly (`git`, `gh`, `rg`, `curl`).\n" +
+            "- For GitHub login: `pkg install gh` then `gh auth login`.\n" +
+            "- `pkg` is already on PATH; do not search the filesystem for apt/dpkg/termux.\n"
+        )
+    }
+
+    private const val PKG_JS = """
+const REPO = "https://packages.termux.org/apt/termux-main";
+const PREFIX = process.env.PREFIX;
+const BB = process.env.OPENCODE_BUSYBOX;
+const TMP = process.env.TMPDIR || "/data/local/tmp";
+const action = process.argv[2];
+const name = process.argv[3];
+if (!name || !/^[a-z0-9+._-]+$/.test(name)) {
+  console.error("usage: pkg install <package>"); process.exit(1);
+}
+if (action !== "install" && action !== "add") {
+  console.error("pkg: supported command is 'install <package>'"); process.exit(1);
+}
+const dec = new TextDecoder();
+async function main() {
+  console.log("Mencari " + name + " di repo Termux...");
+  const idx = await fetch(REPO + "/dists/stable/main/binary-aarch64/Packages.gz");
+  if (!idx.ok) throw new Error("Gagal mengambil index repo: HTTP " + idx.status);
+  const text = dec.decode(Bun.gunzipSync(new Uint8Array(await idx.arrayBuffer())));
+  const block = text.split("\n\n").find(b => new RegExp("^Package: " + name + "$", "m").test(b));
+  const file = block && block.match(/^Filename: (.+)$/m)?.[1];
+  if (!file) throw new Error("Paket '" + name + "' tidak ditemukan");
+  const work = TMP + "/oc-pkg-" + name;
+  require("fs").mkdirSync(work, { recursive: true });
+  const deb = work + "/" + name + ".deb";
+  console.log("Mengunduh " + REPO + "/" + file);
+  const res = await fetch(REPO + "/" + file);
+  if (!res.ok) throw new Error("Gagal mengunduh: HTTP " + res.status);
+  await Bun.write(deb, await res.arrayBuffer());
+  const run = (args) => {
+    const p = Bun.spawnSync([BB, ...args], { cwd: work, env: process.env });
+    if (p.exitCode !== 0) throw new Error(dec.decode(p.stderr || p.stdout));
+  };
+  console.log("Mengekstrak " + name + "...");
+  run(["ar", "x", deb]);
+  const fs = require("fs");
+  const tar = ["data.tar.xz", "data.tar.zst", "data.tar.gz", "data.tar"]
+    .find(f => fs.existsSync(work + "/" + f));
+  if (!tar) throw new Error("data.tar tidak ditemukan");
+  const flag = tar.endsWith(".xz") ? "-xJf" : tar.endsWith(".zst") ? "--zstd -x -f" : tar.endsWith(".gz") ? "-xzf" : "-xf";
+  run(["tar", ...flag.split(" "), work + "/" + tar, "-C", PREFIX]);
+  const bin = PREFIX + "/bin";
+  if (fs.existsSync(bin)) for (const f of fs.readdirSync(bin)) {
+    try { fs.chmodSync(bin + "/" + f, 0o755); } catch (e) {}
+  }
+  console.log("OK: " + name + " terpasang di " + bin);
+}
+main().catch(e => { console.error("pkg: " + e.message); process.exit(1); });
+"""
 
     private fun extractAssetZip(assets: AssetManager, name: String, dest: File) {
         dest.mkdirs()
@@ -143,6 +223,7 @@ object RuntimeManager {
             "OPENCODE_PASSWORD" to FIXED_PASSWORD,
             "OPENCODE_PTY_SOCKET_DIR" to ctx.cacheDir.absolutePath,
             "TERM" to "xterm-256color",
+            "OPENCODE_BUSYBOX" to File(lib, "libbusybox.so").absolutePath,
             "PATH" to bin.absolutePath + ":" + lib + ":" + (System.getenv("PATH") ?: ""),
             "LD_LIBRARY_PATH" to usrLib.absolutePath + ":" + lib
         )

@@ -17,8 +17,8 @@ android {
         // Target 28 so app-extracted binaries (git/gh/ripgrep/...) can be executed
         // from app-private storage, just like Termux does.
         targetSdk = 28
-        versionCode = 25
-        versionName = "2.3.1"
+        versionCode = 26
+        versionName = "2.3.2"
 
         ndk {
             abiFilters += "arm64-v8a"

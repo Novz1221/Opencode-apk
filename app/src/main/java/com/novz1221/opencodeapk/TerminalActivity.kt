@@ -50,10 +50,8 @@ class TerminalActivity : Activity() {
         }
         bar.addView(TextView(this).style(12f, getColor(R.color.accent_strong), bold = true).apply { text = "Terminal" })
         bar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
-        listOf("git", "ripgrep", "gh", "curl").forEach { pkg ->
-            bar.addView(compact(this, "📦 $pkg").apply { setOnClickListener { installPackage(pkg) } })
-        }
-        bar.addView(compact(this, "✕").apply { setOnClickListener { finish() } })
+        bar.addView(Ui.miniButton(this, "⋮").apply { setOnClickListener { showPkgMenu() } })
+        bar.addView(Ui.miniButton(this, "✕").apply { setOnClickListener { finish() } })
         root.addView(bar)
 
         output = TextView(this).style(12f, getColor(R.color.accent)).apply {
@@ -147,6 +145,15 @@ class TerminalActivity : Activity() {
         } catch (e: Exception) {
             append("Gagal menulis ke shell: ${e.message}\n")
         }
+    }
+
+    private fun showPkgMenu() {
+        val pkgs = arrayOf("git", "ripgrep", "gh", "curl")
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Pasang paket Termux")
+            .setItems(pkgs) { _, which -> installPackage(pkgs[which]) }
+            .setNegativeButton("Tutup", null)
+            .show()
     }
 
     private fun installPackage(name: String) {

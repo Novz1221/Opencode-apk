@@ -44,7 +44,18 @@ object TermuxPkg {
         val bb = File(ctx.applicationInfo.nativeLibraryDir, "libbusybox.so")
         val cmd = listOf(bb.absolutePath) + args
         val pb = ProcessBuilder(cmd).directory(workDir).redirectErrorStream(true)
-        pb.environment().putAll(RuntimeManager.shellEnv(ctx))
+        val env = RuntimeManager.shellEnv(ctx).toMutableMap()
+        // Termux's busybox declares DT_NEEDED libbusybox.so.1.38.0. Provide that
+        // soname even if the APK packager dropped the ".so.1.38.0" alias.
+        val linkDir = File(ctx.cacheDir, "bb-lib")
+        linkDir.mkdirs()
+        val alias = File(linkDir, "libbusybox.so.1.38.0")
+        val target = File(ctx.applicationInfo.nativeLibraryDir, "libbusybox.so")
+        if (!alias.exists()) {
+            try { android.system.Os.symlink(target.absolutePath, alias.absolutePath) } catch (_: Exception) {}
+        }
+        env["LD_LIBRARY_PATH"] = linkDir.absolutePath + ":" + (env["LD_LIBRARY_PATH"] ?: "")
+        pb.environment().putAll(env)
         val p = pb.start()
         BufferedReader(InputStreamReader(p.inputStream, Charsets.UTF_8)).use { r ->
             var line: String?
