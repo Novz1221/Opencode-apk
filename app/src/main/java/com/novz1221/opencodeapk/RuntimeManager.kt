@@ -273,8 +273,22 @@ main().catch(e => { console.error("pkg: " + e.message); process.exit(1); });
             "TERM" to "xterm-256color",
             "OPENCODE_XZ" to File(lib, "libxz.so").absolutePath,
             "PATH" to bin.absolutePath + ":" + lib + ":" + (System.getenv("PATH") ?: ""),
-            "LD_LIBRARY_PATH" to usrLib.absolutePath + ":" + lib
+            "LD_LIBRARY_PATH" to ensureLibAliases(ctx) + ":" + usrLib.absolutePath + ":" + lib
         )
+    }
+
+    /** Provides SONAME aliases (liblzma.so.5) that Android's APK packager does not keep. */
+    private fun ensureLibAliases(ctx: Context): String {
+        val dir = File(ctx.cacheDir, "oc-libs")
+        dir.mkdirs()
+        val real = File(ctx.applicationInfo.nativeLibraryDir, "liblzma.so")
+        for (alias in listOf("liblzma.so.5", "liblzma.so.5.8.5")) {
+            val link = File(dir, alias)
+            if (real.exists() && !link.exists()) {
+                try { android.system.Os.symlink(real.absolutePath, link.absolutePath) } catch (_: Exception) {}
+            }
+        }
+        return dir.absolutePath
     }
     private fun env(ctx: Context) = shellEnv(ctx)
 

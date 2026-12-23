@@ -45,7 +45,10 @@ object TermuxPkg {
         val env = RuntimeManager.shellEnv(ctx).toMutableMap()
         val linkDir = File(ctx.cacheDir, "oc-libs")
         linkDir.mkdirs()
-        val targets = mapOf("liblzma.so.5.8.5" to "liblzma.so")
+        val targets = mapOf(
+            "liblzma.so.5" to "liblzma.so",
+            "liblzma.so.5.8.5" to "liblzma.so"
+        )
         for ((alias, real) in targets) {
             val src = File(ctx.applicationInfo.nativeLibraryDir, real)
             val link = File(linkDir, alias)
@@ -65,15 +68,14 @@ object TermuxPkg {
             return false
         }
         val pb = ProcessBuilder(listOf(xz.absolutePath, "-dc", src.absolutePath))
-            .redirectErrorStream(true)
         pb.environment().putAll(libEnv(ctx))
         val p = pb.start()
         dst.outputStream().use { out ->
             p.inputStream.use { it.copyTo(out) }
         }
-        val err = BufferedReader(InputStreamReader(p.errorStream, Charsets.UTF_8)).readText()
+        val err = BufferedReader(InputStreamReader(p.errorStream, Charsets.UTF_8)).readText().trim()
         val code = p.waitFor()
-        if (code != 0) onLog("xz error: ${err.take(300)}")
+        if (code != 0) onLog("xz error (exit $code): ${err.ifBlank { "output: " + dst.readText().take(200) }}")
         return code == 0 && dst.length() > 0
     }
 
