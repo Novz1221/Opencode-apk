@@ -35,12 +35,12 @@ Workflow `.github/workflows/build.yml` berjalan pada `push` ke `main` atau **Act
 3. Build `assembleRelease` (`extractNativeLibs=true`) dengan keystore sementara.
 4. Upload APK ke **Pixeldrain** memakai GitHub Secret `PIXELDRAIN_API_KEY`, tampilkan tautan di *Actions run summary*, dan lampirkan sebagai artifact.
 
-### Build terbaru (v2.4.2 — pkg install + git wrapper permanen)
+### Build terbaru (v2.4.3 — pkg install + git wrapper permanen)
 
-- **Pixeldrain:** https://pixeldrain.com/u/7Njhk5jb
-- **Unduh langsung:** https://pixeldrain.com/api/file/7Njhk5jb
-- **File:** `Opencode-apk-v2.4.2.apk` (~114 MB, `opencode-pkg.js` dengan resolusi dependency, path remapping, & `ensureGitWrapper`)
-- **SHA-256:** `85dd28363ec11244a3fcaa15d7595f4e268fd1aae510233957f87f1d2eaac303`
+- **Pixeldrain:** https://pixeldrain.com/u/d4F1DVyd
+- **Unduh langsung:** https://pixeldrain.com/api/file/d4F1DVyd
+- **File:** `Opencode-apk-v2.4.3.apk` (~114 MB, `opencode-pkg.js` selalu di-refresh dari aset saat launch)
+- **SHA-256:** `606d53fa23e4871b2236dfb2c4e21a7df003c8d5eecef9ffa7f015ec2b7e4789`
 
 Semua perbaikan dari laporan fix on-device sudah diport ke `app/src/main/assets/opencode-pkg.js` & `pkg-wrapper.sh`: dependency otomatis, remap path `data/data/com.termux/files/usr` → `$PREFIX`, tar GNU/pax, `.xz/.gz/.zst`, wrapper `git` + `GIT_*`/`SSL_CERT_*` yang dipulihkan otomatis, dan Terminal memakai `pkg` yang sama.
 
