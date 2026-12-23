@@ -7,7 +7,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.view.inputmethod.InputMethodManager
