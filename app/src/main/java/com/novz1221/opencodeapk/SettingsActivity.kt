@@ -265,7 +265,7 @@ class SettingsActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             try {
                 startActivity(Intent(
-                    android.provider.Settings.ACTION_MANAGE_SPECIAL_APP_SETTINGS,
+                    "android.settings.MANAGE_SPECIAL_APP_SETTINGS",
                     android.net.Uri.parse("package:$packageName")
                 ))
                 return
