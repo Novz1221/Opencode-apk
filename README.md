@@ -35,12 +35,14 @@ Workflow `.github/workflows/build.yml` berjalan pada `push` ke `main` atau **Act
 3. Build `assembleRelease` (`extractNativeLibs=true`) dengan keystore sementara.
 4. Upload APK ke **Pixeldrain** memakai GitHub Secret `PIXELDRAIN_API_KEY`, tampilkan tautan di *Actions run summary*, dan lampirkan sebagai artifact.
 
-### Build terbaru (v2.4.3 — pkg install + git wrapper permanen)
+### Build terbaru (v2.5.0 — Mode Connect ke Termux)
 
-- **Pixeldrain:** https://pixeldrain.com/u/d4F1DVyd
-- **Unduh langsung:** https://pixeldrain.com/api/file/d4F1DVyd
-- **File:** `Opencode-apk-v2.4.3.apk` (~114 MB, `opencode-pkg.js` selalu di-refresh dari aset saat launch)
-- **SHA-256:** `606d53fa23e4871b2236dfb2c4e21a7df003c8d5eecef9ffa7f015ec2b7e4789`
+- **Pixeldrain:** https://pixeldrain.com/u/on3bHQAk
+- **Unduh langsung:** https://pixeldrain.com/api/file/on3bHQAk
+- **File:** `Opencode-apk-v2.5.0.apk` (~114 MB)
+- **SHA-256:** `4dc98d429ed356264f5092a624c662fe08abf80fa3f238813d31f53c19ad07f8`
+
+**Mode Termux (opsional):** di ⚙ aktifkan *Mode Termux*, jalankan `opencode serve --hostname 127.0.0.1 --port 4096` di Termux, lalu tempel baris `server password …`. Aplikasi terhubung lewat loopback `127.0.0.1` memakai `opencode.json`, paket, & sesi Termux kamu langsung (tanpa izin RUN_COMMAND). Matikan Mode Termux untuk kembali ke runtime mandiri bawaan APK.
 
 Semua perbaikan dari laporan fix on-device sudah diport ke `app/src/main/assets/opencode-pkg.js` & `pkg-wrapper.sh`: dependency otomatis, remap path `data/data/com.termux/files/usr` → `$PREFIX`, tar GNU/pax, `.xz/.gz/.zst`, wrapper `git` + `GIT_*`/`SSL_CERT_*` yang dipulihkan otomatis, dan Terminal memakai `pkg` yang sama.
 
