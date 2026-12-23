@@ -176,6 +176,11 @@ object RuntimeManager {
                             found[0] = text.removePrefix("server password ").trim()
                             password = found[0]!!
                             latch.countDown()
+                        } else if (text.contains("server listening on") && found[0] == null) {
+                            // With OPENCODE_PASSWORD set, server does not print a generated password.
+                            found[0] = FIXED_PASSWORD
+                            password = FIXED_PASSWORD
+                            latch.countDown()
                         }
                     }
                 }
