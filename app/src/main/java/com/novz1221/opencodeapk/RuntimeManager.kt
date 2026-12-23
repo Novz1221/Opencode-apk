@@ -54,132 +54,38 @@ object RuntimeManager {
         File(rt, "version.txt").writeText(RUNTIME_VERSION)
     }
 
-    /** Installs a `pkg` command and AGENTS.md so OpenCode can install tools on its own. */
-    private fun ensurePkgTool(ctx: Context) {
+    /** Installs the `pkg` command (from assets) and AGENTS.md so OpenCode can install tools itself. */
+    fun ensurePkgTool(ctx: Context, force: Boolean = false) {
         val prefix = prefix(ctx)
         val bin = File(prefix, "bin")
         val lib = File(prefix, "lib")
         val home = home(ctx)
         bin.mkdirs(); lib.mkdirs(); home.mkdirs()
-        val bun = bunPath(ctx).absolutePath
-        val xzBin = File(ctx.applicationInfo.nativeLibraryDir, "libxz.so").absolutePath
+        val js = File(lib, "opencode-pkg.js")
         val wrapper = File(bin, "pkg")
-        wrapper.writeText(
-            "#!/system/bin/sh\n" +
-            "export OPENCODE_XZ=\"$xzBin\"\n" +
-            "exec \"$bun\" --smol --no-install --no-env-file --no-warnings \"${File(lib, "opencode-pkg.js").absolutePath}\" \"\$@\"\n"
-        )
-        wrapper.setExecutable(true, false)
-        File(lib, "opencode-pkg.js").writeText(PKG_JS)
+        if (force || !js.exists() || !wrapper.exists()) {
+            val native = ctx.applicationInfo.nativeLibraryDir
+            String(ctx.assets.open("opencode-pkg.js").readBytes(), Charsets.UTF_8).let { js.writeText(it) }
+            val script = String(ctx.assets.open("pkg-wrapper.sh").readBytes(), Charsets.UTF_8)
+                .replace("__BUN__", bunPath(ctx).absolutePath)
+                .replace("__JS__", js.absolutePath)
+                .replace("__XZ__", File(native, "libxz.so").absolutePath)
+                .replace("__BB__", File(native, "libbusybox.so").absolutePath)
+            wrapper.writeText(script)
+            wrapper.setExecutable(true, false)
+        }
         File(home, "AGENTS.md").writeText(
             "# OpenCode Android Environment\n" +
             "- Runtime: Bun + official OpenCode with free `opencode/*` models (no API key needed).\n" +
             "- PREFIX=${prefix.absolutePath}; PATH includes \$PREFIX/bin.\n" +
             "- To install CLI tools from the Termux repository, run `pkg install <package>`.\n" +
             "  Examples: `pkg install git`, `pkg install gh`, `pkg install ripgrep`, `pkg install curl`.\n" +
+            "- Dependencies are resolved automatically; `pkg` also keeps the `git` wrapper intact.\n" +
             "- After installing, run the binary directly (`git`, `gh`, `rg`, `curl`).\n" +
             "- For GitHub login: `pkg install gh` then `gh auth login`.\n" +
             "- `pkg` is already on PATH; do not search the filesystem for apt/dpkg/termux.\n"
         )
     }
-
-    private const val PKG_JS = """
-const REPO = "https://packages.termux.org/apt/termux-main";
-const PREFIX = process.env.PREFIX;
-const BB = process.env.OPENCODE_BUSYBOX;
-const TMP = process.env.TMPDIR || "/data/local/tmp";
-const action = process.argv[2];
-const name = process.argv[3];
-if (!name || !/^[a-z0-9+._-]+$/.test(name)) {
-  console.error("usage: pkg install <package>"); process.exit(1);
-}
-if (action !== "install" && action !== "add") {
-  console.error("pkg: supported command is 'install <package>'"); process.exit(1);
-}
-const dec = new TextDecoder();
-async function main() {
-  console.log("Mencari " + name + " di repo Termux...");
-  const idx = await fetch(REPO + "/dists/stable/main/binary-aarch64/Packages.gz");
-  if (!idx.ok) throw new Error("Gagal mengambil index repo: HTTP " + idx.status);
-  const text = dec.decode(Bun.gunzipSync(new Uint8Array(await idx.arrayBuffer())));
-  const block = text.split("\n\n").find(b => new RegExp("^Package: " + name + "$", "m").test(b));
-  const file = block && block.match(/^Filename: (.+)$/m)?.[1];
-  if (!file) throw new Error("Paket '" + name + "' tidak ditemukan");
-  const work = TMP + "/oc-pkg-" + name;
-  require("fs").mkdirSync(work, { recursive: true });
-  const deb = work + "/" + name + ".deb";
-  console.log("Mengunduh " + REPO + "/" + file);
-  const res = await fetch(REPO + "/" + file);
-  if (!res.ok) throw new Error("Gagal mengunduh: HTTP " + res.status);
-  await Bun.write(deb, await res.arrayBuffer());
-  console.log("Mengekstrak " + name + "...");
-  const fs = require("fs");
-  const u8 = new Uint8Array(await Bun.file(deb).arrayBuffer());
-  if (dec.decode(u8.subarray(0, 8)) !== "!<arch>\n") throw new Error("Arsip .deb tidak valid");
-  let pos = 8, tar = null;
-  while (pos + 60 <= u8.length) {
-    const h = dec.decode(u8.subarray(pos, pos + 60));
-    if (h.slice(58, 60) !== "`\n") break;
-    const entry = h.slice(0, 16).trim().replace(/\/$/, "");
-    const size = parseInt(h.slice(48, 58).trim(), 10);
-    const start = pos + 60;
-    if (isNaN(size) || start + size > u8.length) break;
-    if (entry.startsWith("data.tar")) {
-      tar = work + "/" + entry;
-      await Bun.write(tar, u8.subarray(start, start + size));
-    }
-    pos = start + size + (size % 2);
-  }
-  if (!tar) throw new Error("data.tar tidak ditemukan");
-  let rawTar;
-  if (tar.endsWith(".xz")) {
-    const xz = process.env.OPENCODE_XZ;
-    const p = Bun.spawnSync([xz, "-dc", work + "/" + tar], { env: process.env });
-    if (p.exitCode !== 0) throw new Error(dec.decode(p.stderr || p.stdout));
-    rawTar = p.stdout;
-  } else {
-    rawTar = new Uint8Array(fs.readFileSync(work + "/" + tar));
-  }
-  const root = require("path").resolve(PREFIX);
-  let pos = 0, longName = null;
-  const field = (u, s, l) => dec.decode(u.subarray(s, s + l)).replace(/\0.*$/, "").trim();
-  const octal = (u, s, l) => parseInt(field(u, s, l), 8) || 0;
-  while (pos + 512 <= rawTar.length) {
-    const h = rawTar.subarray(pos, pos + 512);
-    if (h.every(v => v === 0)) break;
-    const fname = field(h, 0, 100);
-    const size = octal(h, 124, 12);
-    const type = h[156] === 0 ? "0" : String.fromCharCode(h[156]);
-    pos += 512;
-    const end = Math.min(pos + size, rawTar.length);
-    if (size > 0 && pos < end) {
-      if (type === "L") longName = dec.decode(rawTar.subarray(pos, end)).replace(/\0.*$/, "").trim();
-      else {
-        const finalName = longName || fname;
-        longName = null;
-        const dest = require("path").resolve(PREFIX, finalName);
-        if (dest.startsWith(root)) {
-          if (type === "5") fs.mkdirSync(dest, { recursive: true });
-          else if (type === "0") {
-            fs.mkdirSync(require("path").dirname(dest), { recursive: true });
-            fs.writeFileSync(dest, rawTar.subarray(pos, end));
-            fs.chmodSync(dest, 0o755);
-          } else if (type === "2") {
-            const link = field(h, 157, 100);
-            try {
-              fs.mkdirSync(require("path").dirname(dest), { recursive: true });
-              if (!fs.existsSync(dest)) fs.symlinkSync(link, dest);
-            } catch (e) {}
-          }
-        }
-      }
-    }
-    pos += Math.ceil(size / 512) * 512;
-  }
-  console.log("OK: " + name + " terpasang di " + PREFIX + "/bin");
-}
-main().catch(e => { console.error("pkg: " + e.message); process.exit(1); });
-"""
 
     private fun extractAssetZip(assets: AssetManager, name: String, dest: File) {
         dest.mkdirs()
