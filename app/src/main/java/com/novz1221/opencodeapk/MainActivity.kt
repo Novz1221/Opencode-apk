@@ -37,6 +37,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.novz1221.opencodeapk.Prefs.externalMode
+import com.novz1221.opencodeapk.Prefs.externalPort
 import com.novz1221.opencodeapk.Prefs.notificationsEnabled
 import com.novz1221.opencodeapk.Prefs.serverHost
 import com.novz1221.opencodeapk.Prefs.serverPassword
