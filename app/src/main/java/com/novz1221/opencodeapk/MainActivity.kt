@@ -181,6 +181,7 @@ class MainActivity : Activity() {
             "📋  Tempel dari clipboard",
             "🖥  Tangkap layar realtime",
             "🐚  Terminal / Pkg install",
+            "🎤  Mic mengambang (di luar app)",
             "↻  Mulai ulang OpenCode",
             "⚙  Pengaturan"
         )
@@ -192,8 +193,19 @@ class MainActivity : Activity() {
                     1 -> pasteFromClipboard()
                     2 -> requestScreenCapture()
                     3 -> startActivity(Intent(this, TerminalActivity::class.java))
-                    4 -> startRuntime()
-                    5 -> openSettings()
+                    4 -> {
+                        if (android.provider.Settings.canDrawOverlays(this) &&
+                            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            ContextCompat.startForegroundService(this, Intent(this, FloatingMicService::class.java))
+                            Toast.makeText(this, "Mic mengambang aktif 🎤", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(this, "Aktifkan izin Overlay + Mic di ⚙", Toast.LENGTH_SHORT).show()
+                            openSettings()
+                        }
+                    }
+                    5 -> startRuntime()
+                    6 -> openSettings()
                 }
             }
             .setNegativeButton("Tutup", null)

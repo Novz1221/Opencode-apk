@@ -1,0 +1,46 @@
+package com.novz1221.opencodeapk
+
+import android.content.pm.PackageManager
+import rikka.shizuku.Shizuku
+import java.io.BufferedReader
+import java.io.InputStreamReader
+
+/** Optional Shizuku (ADB/shell) bridge — similar privilege level to Shizuku/Brevent. */
+object ShellBridge {
+    fun binderAlive(): Boolean = try {
+        Shizuku.pingBinder()
+    } catch (_: Throwable) {
+        false
+    }
+
+    fun isGranted(): Boolean = try {
+        binderAlive() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    } catch (_: Throwable) {
+        false
+    }
+
+    fun requestPermission(requestCode: Int) {
+        if (binderAlive() && !isGranted()) {
+            try { Shizuku.requestPermission(requestCode) } catch (_: Throwable) {}
+        }
+    }
+
+    /** Runs a command with shell (ADB) UID when Shizuku is authorized. */
+    fun runAsShell(cmd: String, timeoutMs: Long = 20_000): String {
+        if (!isGranted()) return "Shizuku belum diizinkan"
+        return try {
+            val p = Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, null)
+            val stdout = BufferedReader(InputStreamReader(p.inputStream, Charsets.UTF_8)).use { r ->
+                val sb = StringBuilder()
+                var line: String?
+                while (r.readLine().also { line = it } != null) sb.append(line).append('\n')
+                sb.toString()
+            }
+            val stderr = BufferedReader(InputStreamReader(p.errorStream, Charsets.UTF_8)).readText()
+            p.waitFor()
+            (stdout + stderr).ifBlank { "(selesai, exit ${p.exitValue()})" }
+        } catch (e: Exception) {
+            "Shizuku error: ${e.message}"
+        }
+    }
+}

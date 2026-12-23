@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     implementation("androidx.core:core:1.13.1")
+    implementation("dev.rikka.shizuku:api:13.1.5")
 }
 
 android {
@@ -17,8 +18,8 @@ android {
         // Target 28 so app-extracted binaries (git/gh/ripgrep/...) can be executed
         // from app-private storage, just like Termux does.
         targetSdk = 28
-        versionCode = 33
-        versionName = "2.5.0"
+        versionCode = 34
+        versionName = "2.6.0"
 
         ndk {
             abiFilters += "arm64-v8a"

@@ -19,6 +19,7 @@ import com.novz1221.opencodeapk.Ui.compact
 import com.novz1221.opencodeapk.Ui.dp
 import com.novz1221.opencodeapk.Ui.row
 import com.novz1221.opencodeapk.Ui.style
+import com.novz1221.opencodeapk.Prefs.useShizuku
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStream
@@ -139,6 +140,13 @@ class TerminalActivity : Activity() {
             output.text = ""
             return
         }
+        if (useShizuku && ShellBridge.isGranted()) {
+            Thread {
+                val out = ShellBridge.runAsShell(cmd)
+                append(out + (if (out.endsWith("\n")) "" else "\n") + "$ ")
+            }.start()
+            return
+        }
         try {
             writer?.write((cmd + "\n").toByteArray(Charsets.UTF_8))
             writer?.flush()
@@ -149,9 +157,20 @@ class TerminalActivity : Activity() {
 
     private fun showPkgMenu() {
         val pkgs = arrayOf("git", "ripgrep", "gh", "curl")
+        val items = pkgs + if (useShizuku && ShellBridge.isGranted())
+            "🔌 Shizuku: AKTIF (ketuk matikan)"
+        else "🔌 Shizuku / ADB shell: aktifkan di ⚙"
         android.app.AlertDialog.Builder(this)
-            .setTitle("Pasang paket Termux")
-            .setItems(pkgs) { _, which -> installPackage(pkgs[which]) }
+            .setTitle("Pasang paket / Shell")
+            .setItems(items) { _, which ->
+                if (which < pkgs.size) installPackage(pkgs[which])
+                else if (ShellBridge.isGranted()) {
+                    useShizuku = !useShizuku
+                    append("Shell mode: ${if (useShizuku) "Shizuku (ADB/shell UID)" else "app-private"}\n")
+                } else {
+                    append("Aktifkan Shizuku dulu lewat ⚙ → 🔌 ADB / Shizuku\n")
+                }
+            }
             .setNegativeButton("Tutup", null)
             .show()
     }

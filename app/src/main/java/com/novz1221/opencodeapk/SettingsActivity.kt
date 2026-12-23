@@ -21,6 +21,8 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import com.novz1221.opencodeapk.Prefs.connectMode
+import com.novz1221.opencodeapk.Prefs.floatingMic
+import com.novz1221.opencodeapk.Prefs.useShizuku
 import com.novz1221.opencodeapk.Prefs.externalHost
 import com.novz1221.opencodeapk.Prefs.externalMode
 import com.novz1221.opencodeapk.Prefs.externalPassword
@@ -43,7 +45,16 @@ class SettingsActivity : Activity() {
     private lateinit var extHostEdit: EditText
     private lateinit var extPortEdit: EditText
     private lateinit var extPassEdit: EditText
+    private lateinit var micCheck: CheckBox
     private lateinit var statusText: TextView
+    private val shizukuListener = rikka.shizuku.Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        if (requestCode == REQ_SHIZUKU) {
+            val ok = grantResult == PackageManager.PERMISSION_GRANTED
+            useShizuku = ok
+            statusText.text = if (ok) "Shizuku / ADB shell aktif ✓" else "Izin Shizuku ditolak"
+            invalidateOptionsMenu()
+        }
+    }
     private var currentMode = Prefs.MODE_MEDIUM
     private val spinnerValues = mutableListOf<String>()
     private val modeIds = mapOf(
@@ -54,6 +65,7 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try { rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuListener) } catch (_: Exception) {}
         buildUi()
         loadState()
     }
@@ -223,6 +235,39 @@ class SettingsActivity : Activity() {
         accessRow2.addView(compact(this, "🎥 Media").apply { setOnClickListener { requestMediaPermissions() } })
         root.addView(accessRow2)
 
+        root.addView(sectionTitle("ADB / Shizuku & Mic Mengambang", 16f))
+        micCheck = CheckBox(this).apply {
+            text = "🎤 Tombol Mic mengambang (pakai di luar aplikasi)"
+            setTextColor(getColor(R.color.accent))
+            buttonTintList = getColorStateList(R.color.ok)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
+            setOnCheckedChangeListener { _, checked ->
+                if (checked && !canOverlayMic()) {
+                    isChecked = false
+                    requestOverlayMic()
+                } else {
+                    floatingMic = checked
+                    if (checked) {
+                        androidx.core.content.ContextCompat.startForegroundService(this@SettingsActivity, Intent(this@SettingsActivity, FloatingMicService::class.java))
+                        statusText.text = "Mic mengambang aktif ✓"
+                    } else {
+                        stopService(Intent(this@SettingsActivity, FloatingMicService::class.java))
+                        statusText.text = "Mic mengambang dimatikan"
+                    }
+                }
+            }
+        }
+        root.addView(micCheck)
+        root.addView(note("Ketuk 🎤 di mana saja → ucapkan perintah (atau 'shell <cmd>' bila Shizuku aktif); dikirim ke OpenCode / membuka app."))
+        val adbRow = row(this).apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(this@SettingsActivity, 6) }
+            gravity = Gravity.START
+        }
+        adbRow.addView(compact(this, "🔌 ADB / Shizuku").apply { setOnClickListener { setupShizuku() } })
+        adbRow.addView(compact(this, "Izin Overlay+Mic").apply { setOnClickListener { requestOverlayMic() } })
+        root.addView(adbRow)
+        root.addView(note("Shizuku: ${if (ShellBridge.isGranted()) "aktif ✓ (shell ADB)" else "belum aktif"} · Overlay: ${if (android.provider.Settings.canDrawOverlays(this)) "✓" else "✗"}"))
+
         root.addView(note("Status: Storage ${if (hasStorageAccess()) "✓" else "✗"} · Accessibility ${if (OpenCodeAccessibilityService.isEnabled(this)) "✓" else "✗"} · Overlay ${if (android.provider.Settings.canDrawOverlays(this)) "✓" else "✗"}"))
         root.addView(note("Tangkap layar realtime: /sdcard tidak dipakai, frame JPEG ada di filesDir/screen/latest.jpg & http://127.0.0.1:4101/latest.jpg. Kontrol gestur butuh Accessibility aktif (/control?tap=x,y, /ui.xml)."))
 
@@ -262,6 +307,53 @@ class SettingsActivity : Activity() {
         extHostEdit.setText(externalHost)
         extPortEdit.setText(externalPort.toString())
         extPassEdit.setText(externalPassword)
+        micCheck.isChecked = floatingMic && canOverlayMic()
+    }
+
+    private fun canOverlayMic(): Boolean =
+        android.provider.Settings.canDrawOverlays(this) &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun requestOverlayMic() {
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            try {
+                startActivity(Intent(
+                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.parse("package:$packageName")
+                ))
+            } catch (_: Exception) {
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))
+            }
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_OVERLAY_MIC)
+            return
+        }
+        statusText.text = "Izin Overlay + Mic sudah aktif ✓"
+    }
+
+    private fun setupShizuku() {
+        if (ShellBridge.isGranted()) {
+            useShizuku = true
+            Toast.makeText(this, "Shizuku / ADB shell aktif ✓", Toast.LENGTH_SHORT).show()
+            statusText.text = "Shizuku aktif ✓ — buka 🐚 untuk pakai shell ADB"
+            return
+        }
+        if (ShellBridge.binderAlive()) {
+            ShellBridge.requestPermission(REQ_SHIZUKU)
+            statusText.text = "Menunggu izin Shizuku…"
+            return
+        }
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+            Toast.makeText(this, "Aktifkan Wireless debugging, lalu jalankan Shizuku sekali", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/RikkaApps/Shizuku/releases")))
+            } catch (_: Exception) {}
+        }
+        statusText.text = "Butuh Shizuku (aktif sekali lewat Wireless debugging)"
     }
 
     private fun saveAndApply() {
@@ -387,6 +479,14 @@ class SettingsActivity : Activity() {
         if (requestCode == REQ_STORAGE) {
             statusText.text = if (hasStorageAccess()) "Storage: aktif ✓" else "Storage: ditolak"
         }
+        if (requestCode == REQ_OVERLAY_MIC) {
+            statusText.text = if (canOverlayMic()) "Overlay + Mic aktif ✓ — centang Mic Mengambang" else "Izin Mic ditolak"
+        }
+    }
+
+    override fun onDestroy() {
+        try { rikka.shizuku.Shizuku.removeRequestPermissionResultListener(shizukuListener) } catch (_: Exception) {}
+        super.onDestroy()
     }
 
     private companion object {
@@ -396,5 +496,7 @@ class SettingsActivity : Activity() {
         const val REQ_STORAGE = 7102
         const val REQ_MEDIA = 7103
         const val REQ_SCREEN = 7104
+        const val REQ_OVERLAY_MIC = 7105
+        const val REQ_SHIZUKU = 7106
     }
 }

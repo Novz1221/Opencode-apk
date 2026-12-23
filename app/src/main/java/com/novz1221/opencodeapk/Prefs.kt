@@ -81,6 +81,14 @@ object Prefs {
         get() = if (externalMode) externalPassword else (prefs(this).getString("password", "") ?: "")
         set(value) = prefs(this).edit().putString("password", value).apply()
 
+    var Context.floatingMic: Boolean
+        get() = prefs(this).getBoolean("floating_mic", false)
+        set(value) = prefs(this).edit().putBoolean("floating_mic", value).apply()
+
+    var Context.useShizuku: Boolean
+        get() = prefs(this).getBoolean("use_shizuku", false)
+        set(value) = prefs(this).edit().putBoolean("use_shizuku", value).apply()
+
     var Context.connectMode: String
         get() = prefs(this).getString("connect_mode", MODE_MEDIUM) ?: MODE_MEDIUM
         set(value) = prefs(this).edit().putString("connect_mode", value).apply()
