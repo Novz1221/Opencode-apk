@@ -20,6 +20,10 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import com.novz1221.opencodeapk.Prefs.connectMode
+import com.novz1221.opencodeapk.Prefs.externalHost
+import com.novz1221.opencodeapk.Prefs.externalMode
+import com.novz1221.opencodeapk.Prefs.externalPassword
+import com.novz1221.opencodeapk.Prefs.externalPort
 import com.novz1221.opencodeapk.Prefs.notificationsEnabled
 import com.novz1221.opencodeapk.Prefs.selectedModel
 import com.novz1221.opencodeapk.Prefs.serverPort
@@ -34,6 +38,10 @@ class SettingsActivity : Activity() {
     private lateinit var modelSpinner: Spinner
     private lateinit var portEdit: EditText
     private lateinit var notifyCheck: CheckBox
+    private lateinit var extCheck: CheckBox
+    private lateinit var extHostEdit: EditText
+    private lateinit var extPortEdit: EditText
+    private lateinit var extPassEdit: EditText
     private lateinit var statusText: TextView
     private var currentMode = Prefs.MODE_MEDIUM
     private val spinnerValues = mutableListOf<String>()
@@ -99,6 +107,42 @@ class SettingsActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(this@SettingsActivity, 10) }
         }
         root.addView(modelSpinner)
+
+        root.addView(sectionTitle("Connect ke Termux (opsional)", 16f))
+        extCheck = CheckBox(this).apply {
+            text = "Mode Termux — pakai opencode serve dari aplikasi Termux"
+            setTextColor(getColor(R.color.accent))
+            buttonTintList = getColorStateList(R.color.ok)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
+        }
+        root.addView(extCheck)
+        root.addView(note("Di Termux jalankan: opencode serve --hostname 127.0.0.1 --port 4096\nLalu tempel baris `server password …` di bawah. Config, repo, & sesi Termux langsung dipakai."))
+        extHostEdit = EditText(this).apply {
+            setTextColor(getColor(R.color.accent_strong)); setHintTextColor(getColor(R.color.muted))
+            setBackgroundColor(getColor(R.color.surface_alt))
+            setPadding(dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 8), dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 8))
+            layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
+        }
+        extPortEdit = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setTextColor(getColor(R.color.accent_strong))
+            setBackgroundColor(getColor(R.color.surface_alt))
+            setPadding(dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 8), dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 8))
+            layoutParams = LinearLayout.LayoutParams(dp(this@SettingsActivity, 100), WRAP).apply { setMargins(dp(this@SettingsActivity, 6), 0, 0, 0) }
+        }
+        val extRow = row(this)
+        extRow.addView(extHostEdit)
+        extRow.addView(extPortEdit)
+        root.addView(extRow)
+        extPassEdit = EditText(this).apply {
+            hint = "server password dari Termux"
+            setTextColor(getColor(R.color.accent_strong)); setHintTextColor(getColor(R.color.muted))
+            setBackgroundColor(getColor(R.color.surface_alt))
+            setPadding(dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 8), dp(this@SettingsActivity, 10), dp(this@SettingsActivity, 8))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(this@SettingsActivity, 6) }
+        }
+        root.addView(extPassEdit)
 
         root.addView(sectionTitle("Server & Notifikasi", 16f))
         portEdit = EditText(this).apply {
@@ -213,6 +257,10 @@ class SettingsActivity : Activity() {
         val pos = if (saved.isBlank()) 0 else spinnerValues.indexOf(saved).coerceAtLeast(0)
         modelSpinner.setSelection(pos)
         notifyCheck.isChecked = notificationsEnabled
+        extCheck.isChecked = externalMode
+        extHostEdit.setText(externalHost)
+        extPortEdit.setText(externalPort.toString())
+        extPassEdit.setText(externalPassword)
     }
 
     private fun saveAndApply() {
@@ -227,8 +275,18 @@ class SettingsActivity : Activity() {
         notificationsEnabled = notifyCheck.isChecked
         if (!notifyCheck.isChecked) stopService(Intent(this, TaskMonitorService::class.java))
 
-        RuntimeManager.applySettings(this)
-        statusText.text = "Konfigurasi disimpan. Menyalakan ulang OpenCode…"
+        externalMode = extCheck.isChecked
+        val extPortVal = extPortEdit.text.toString().trim().toIntOrNull()
+        if (extPortVal == null || extPortVal !in 1..65535) {
+            Toast.makeText(this, "Port Termux tidak valid", Toast.LENGTH_SHORT).show()
+            return
+        }
+        externalPort = extPortVal
+        externalHost = extHostEdit.text.toString().trim().ifBlank { "127.0.0.1" }
+        externalPassword = extPassEdit.text.toString().trim()
+
+        if (!externalMode) RuntimeManager.applySettings(this)
+        statusText.text = if (externalMode) "Mode Termux aktif ✓" else "Konfigurasi disimpan. Menyalakan ulang OpenCode…"
         setResult(RESULT_OK)
         finish()
     }

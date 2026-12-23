@@ -53,16 +53,32 @@ object Prefs {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
+    var Context.externalMode: Boolean
+        get() = prefs(this).getBoolean("external_mode", false)
+        set(value) = prefs(this).edit().putBoolean("external_mode", value).apply()
+
+    var Context.externalHost: String
+        get() = prefs(this).getString("ext_host", "127.0.0.1") ?: "127.0.0.1"
+        set(value) = prefs(this).edit().putString("ext_host", value).apply()
+
+    var Context.externalPort: Int
+        get() = prefs(this).getInt("ext_port", 4096)
+        set(value) = prefs(this).edit().putInt("ext_port", value).apply()
+
+    var Context.externalPassword: String
+        get() = prefs(this).getString("ext_password", "") ?: ""
+        set(value) = prefs(this).edit().putString("ext_password", value).apply()
+
     var Context.serverHost: String
-        get() = prefs(this).getString("host", "127.0.0.1") ?: "127.0.0.1"
+        get() = if (externalMode) externalHost else (prefs(this).getString("host", "127.0.0.1") ?: "127.0.0.1")
         set(value) = prefs(this).edit().putString("host", value).apply()
 
     var Context.serverPort: Int
-        get() = prefs(this).getInt("port", 4096)
+        get() = if (externalMode) externalPort else prefs(this).getInt("port", 4096)
         set(value) = prefs(this).edit().putInt("port", value).apply()
 
     var Context.serverPassword: String
-        get() = prefs(this).getString("password", "") ?: ""
+        get() = if (externalMode) externalPassword else (prefs(this).getString("password", "") ?: "")
         set(value) = prefs(this).edit().putString("password", value).apply()
 
     var Context.connectMode: String

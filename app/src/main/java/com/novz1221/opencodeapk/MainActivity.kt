@@ -36,6 +36,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.novz1221.opencodeapk.Prefs.externalMode
 import com.novz1221.opencodeapk.Prefs.notificationsEnabled
 import com.novz1221.opencodeapk.Prefs.serverHost
 import com.novz1221.opencodeapk.Prefs.serverPassword
@@ -472,6 +473,20 @@ class MainActivity : Activity() {
         firstPageLoaded = false
         pageError = false
         lastLog = ""
+        if (externalMode) {
+            if (serverPassword.isBlank()) {
+                showSetup(
+                    "Connect ke Termux",
+                    "Buka ⚙ → aktifkan Mode Termux dan isi password dari perintah `opencode serve` di Termux.\n\n" +
+                        "Di Termux jalankan:\nopencode serve --hostname 127.0.0.1 --port ${Prefs.externalPort(this)}\n" +
+                        "lalu salin baris `server password …` ke ⚙."
+                )
+                return
+            }
+            showLoading("Menghubungkan ke server Termux…")
+            waitForServer()
+            return
+        }
         showLoading("Menyiapkan runtime OpenCode…")
         ioExecutor.execute {
             try {
