@@ -29,7 +29,12 @@ object ShellBridge {
     fun runAsShell(cmd: String, timeoutMs: Long = 20_000): String {
         if (!isGranted()) return "Shizuku belum diizinkan"
         return try {
-            val p = Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, null)
+            // In Shizuku API 13.1.5 newProcess is hidden/private; call via reflection.
+            val method = Shizuku::class.java.getDeclaredMethod(
+                "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java
+            )
+            method.isAccessible = true
+            val p = method.invoke(null, arrayOf("sh", "-c", cmd), null, null) as Process
             val stdout = BufferedReader(InputStreamReader(p.inputStream, Charsets.UTF_8)).use { r ->
                 val sb = StringBuilder()
                 var line: String?
