@@ -7,8 +7,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.view.inputmethod.InputMethodManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -42,6 +44,7 @@ import com.novz1221.opencodeapk.Ui.dp
 import com.novz1221.opencodeapk.Ui.row
 import com.novz1221.opencodeapk.Ui.style
 import java.util.concurrent.Executors
+import org.json.JSONObject
 
 /** Displays the real OpenCode WebUI served locally by bundled `opencode serve`. */
 class MainActivity : Activity() {
@@ -91,6 +94,8 @@ class MainActivity : Activity() {
         }
         header.addView(title)
         header.addView(statusView)
+        header.addView(compact(this, "⌨").apply { setOnClickListener { toggleKeyboard() } })
+        header.addView(compact(this, "📋").apply { setOnClickListener { pasteFromClipboard() } })
         header.addView(compact(this, "↻").apply { setOnClickListener { startRuntime() } })
         header.addView(compact(this, "⚙").apply { setOnClickListener { openSettings() } })
 
@@ -163,6 +168,104 @@ class MainActivity : Activity() {
         startActivityForResult(Intent(this, SettingsActivity::class.java), REQ_SETTINGS)
     }
 
+    /** Injects Basic auth into WebUI fetch/XHR so no Pair/Connect prompt is needed. */
+    private fun injectAuthShim() {
+        val pass = serverPassword.ifBlank { RuntimeManager.FIXED_PASSWORD }
+        val auth = android.util.Base64.encodeToString(
+            "opencode:$pass".toByteArray(Charsets.UTF_8),
+            android.util.Base64.NO_WRAP
+        )
+        val port = serverPort
+        val js = """
+(function(){
+  var AUTH = 'Basic $auth';
+  var PORT = '$port';
+  function local(u){ var s=String(u||''); return s.indexOf('/')===0 || s.indexOf('127.0.0.1:'+PORT)!==-1; }
+  var of = window.fetch;
+  if (of && !window.__ocAuthPatched) {
+    window.fetch = function(input, init){
+      if (local(typeof input==='string'?input:(input&&input.url))) {
+        init = init || {};
+        var h = new Headers(init.headers || (input && input.headers));
+        h.set('Authorization', AUTH);
+        init.headers = h;
+      }
+      return of.call(this, input, init);
+    };
+    var oo = XMLHttpRequest.prototype.open;
+    var os = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function(m,u){
+      if (local(u)) return oo.call(this, m, u, arguments.length>2?arguments[2]:true);
+      return oo.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function(b){
+      try { this.setRequestHeader('Authorization', AUTH); } catch(e){}
+      return os.call(this, b);
+    };
+    window.__ocAuthPatched = true;
+  }
+})();
+""".trimIndent()
+        web.evaluateJavascript(js, null)
+    }
+
+    private fun toggleKeyboard() {
+        val imm = getSystemService(InputMethodManager::class.java)
+        web.requestFocus()
+        if (imm.isAcceptingText) {
+            imm.hideSoftInputFromWindow(web.windowToken, 0)
+        } else {
+            imm.showSoftInput(web, InputMethodManager.SHOW_FORCED)
+        }
+    }
+
+    /** Reads clipboard and dispatches input events so WebUI detects pasted text. */
+    private fun pasteFromClipboard() {
+        val text = try {
+            (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                .primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+        if (text.isBlank()) {
+            Toast.makeText(this, "Clipboard kosong", Toast.LENGTH_SHORT).show()
+            return
+        }
+        web.requestFocus()
+        val quoted = JSONObject.quote(text)
+        val js = """
+(function(){
+  var el = document.activeElement;
+  if (!el || !('value' in el)) {
+    var ta = document.querySelector('textarea, input[type=text], [contenteditable=true]');
+    if (ta) ta.focus();
+    el = document.activeElement;
+  }
+  if (!el || !('value' in el)) return 'no-input';
+  var s = $quoted;
+  try {
+    if (typeof el.setRangeText === 'function') {
+      el.setRangeText(s, el.selectionStart == null ? el.value.length : el.selectionStart,
+                      el.selectionEnd == null ? el.value.length : el.selectionEnd, 'end');
+    } else {
+      el.value = (el.value || '') + s;
+    }
+  } catch(e) { el.value = (el.value || '') + s; }
+  el.dispatchEvent(new Event('input', {bubbles:true}));
+  el.dispatchEvent(new Event('change', {bubbles:true}));
+  return 'ok';
+})()
+""".trimIndent()
+        web.evaluateJavascript(js) { result ->
+            val ok = result?.contains("ok") == true
+            Toast.makeText(this, if (ok) "Tertempel" else "Ketuk kolom chat dulu, lalu 📋", Toast.LENGTH_SHORT).show()
+            if (ok) {
+                val imm = getSystemService(InputMethodManager::class.java)
+                imm.showSoftInput(web, InputMethodManager.SHOW_FORCED)
+            }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun configureWebView() {
         web.settings.apply {
@@ -199,6 +302,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 if (!firstPageLoaded && !pageError) {
                     firstPageLoaded = true
+                    injectAuthShim()
                     hideLoading()
                 }
             }

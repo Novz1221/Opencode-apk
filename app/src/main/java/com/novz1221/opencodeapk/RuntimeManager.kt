@@ -18,6 +18,7 @@ import java.util.zip.ZipInputStream
 object RuntimeManager {
     private const val RUNTIME_VERSION = "2.6.7-d"
     private const val SERVER_START_TIMEOUT_MS = 45_000L
+    const val FIXED_PASSWORD = "opencode-apk-local"
 
     private var process: Process? = null
     @Volatile
@@ -133,6 +134,7 @@ object RuntimeManager {
             "XDG_STATE_HOME" to File(File(home(ctx), ".local"), "state").absolutePath,
             "BUN_INSTALL_CACHE_DIR" to File(ctx.cacheDir, "bun").absolutePath,
             "OPENCODE_DISABLE_AUTOUPDATE" to "1",
+            "OPENCODE_PASSWORD" to FIXED_PASSWORD,
             "OPENCODE_PTY_SOCKET_DIR" to ctx.cacheDir.absolutePath,
             "PATH" to lib + ":" + (System.getenv("PATH") ?: "")
         )
