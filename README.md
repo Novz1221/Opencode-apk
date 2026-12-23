@@ -35,12 +35,17 @@ Workflow `.github/workflows/build.yml` berjalan pada `push` ke `main` atau **Act
 3. Build `assembleRelease` (`extractNativeLibs=true`) dengan keystore sementara.
 4. Upload APK ke **Pixeldrain** memakai GitHub Secret `PIXELDRAIN_API_KEY`, tampilkan tautan di *Actions run summary*, dan lampirkan sebagai artifact.
 
-### Build terbaru (v2.5.0 — Mode Connect ke Termux)
+### Build terbaru (v2.6.0 — ADB/Shizuku + Mic Mengambang)
 
-- **Pixeldrain:** https://pixeldrain.com/u/on3bHQAk
-- **Unduh langsung:** https://pixeldrain.com/api/file/on3bHQAk
-- **File:** `Opencode-apk-v2.5.0.apk` (~114 MB)
-- **SHA-256:** `4dc98d429ed356264f5092a624c662fe08abf80fa3f238813d31f53c19ad07f8`
+- **Pixeldrain:** https://pixeldrain.com/u/59JmVs8Z
+- **Unduh langsung:** https://pixeldrain.com/api/file/59JmVs8Z
+- **File:** `Opencode-apk-v2.6.0.apk` (~114 MB)
+- **SHA-256:** `f2d779d156ff6673fcde53b7d4ed292b38637bf2d89a525c14203e44ec474c03`
+
+Fitur v2.6.x:
+- **🔌 ADB / Shizuku**: integrasi Shizuku API (`shell` UID, setara akses ADB seperti Shizuku/Brevent) — aktifkan sekali lewat Wireless debugging + aplikasi Shizuku, lalu Terminal 🐚 bisa menjalankan perintah `pm`, `am`, `settings put`, `input`, dll dengan izin shell.
+- **🎤 Mic Mengambang**: tombol overlay yang bisa dipakai di luar aplikasi (butuh izin Overlay + Mic); ucapkan perintah → dikirim ke OpenCode / membuka app / `shell <cmd>` jika Shizuku aktif.
+- **Mode Termux** (v2.5.0) + runtime mandiri, `pkg install` dengan dependency, header tipis, notifikasi, akses storage/screen/accessibility.
 
 **Mode Termux (opsional):** di ⚙ aktifkan *Mode Termux*, jalankan `opencode serve --hostname 127.0.0.1 --port 4096` di Termux, lalu tempel baris `server password …`. Aplikasi terhubung lewat loopback `127.0.0.1` memakai `opencode.json`, paket, & sesi Termux kamu langsung (tanpa izin RUN_COMMAND). Matikan Mode Termux untuk kembali ke runtime mandiri bawaan APK.
 
