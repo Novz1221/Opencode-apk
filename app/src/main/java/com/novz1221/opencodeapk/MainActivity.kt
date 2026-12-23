@@ -479,7 +479,7 @@ class MainActivity : Activity() {
                 showSetup(
                     "Connect ke Termux",
                     "Buka ⚙ → aktifkan Mode Termux dan isi password dari perintah `opencode serve` di Termux.\n\n" +
-                        "Di Termux jalankan:\nopencode serve --hostname 127.0.0.1 --port ${Prefs.externalPort(this)}\n" +
+                        "Di Termux jalankan:\nopencode serve --hostname 127.0.0.1 --port ${externalPort}\n" +
                         "lalu salin baris `server password …` ke ⚙."
                 )
                 return
