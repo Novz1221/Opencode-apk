@@ -8,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.view.inputmethod.InputMethodManager
 import android.os.Build
@@ -82,22 +83,28 @@ class MainActivity : Activity() {
             setBackgroundColor(getColor(R.color.surface))
             setPadding(dp(this@MainActivity, 8), dp(this@MainActivity, 4), dp(this@MainActivity, 6), dp(this@MainActivity, 4))
         }
-        val title = TextView(this).style(13f, getColor(R.color.accent_strong), bold = true).apply {
+        val title = TextView(this).style(12f, getColor(R.color.accent_strong), bold = true).apply {
             text = "OpenCode"
         }
-        statusView = TextView(this).style(9.5f, getColor(R.color.muted), gravity = Gravity.END).apply {
+        statusView = TextView(this).style(9f, getColor(R.color.muted), gravity = Gravity.END).apply {
             text = "● menyiapkan"
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
-                setMargins(dp(this@MainActivity, 6), 0, dp(this@MainActivity, 4), 0)
+                setMargins(dp(this@MainActivity, 4), 0, dp(this@MainActivity, 4), 0)
             }
             setOnClickListener { openSettings() }
         }
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        buttons.addView(miniButton(this, "⌨").apply { setOnClickListener { toggleKeyboard() } })
+        buttons.addView(miniButton(this, "📋").apply { setOnClickListener { pasteFromClipboard() } })
+        buttons.addView(miniButton(this, "🖥").apply { setOnClickListener { requestScreenCapture() } })
+        buttons.addView(miniButton(this, "↻").apply { setOnClickListener { startRuntime() } })
+        buttons.addView(miniButton(this, "⚙").apply { setOnClickListener { openSettings() } })
         header.addView(title)
         header.addView(statusView)
-        header.addView(miniButton(this, "⌨").apply { setOnClickListener { toggleKeyboard() } })
-        header.addView(miniButton(this, "📋").apply { setOnClickListener { pasteFromClipboard() } })
-        header.addView(miniButton(this, "↻").apply { setOnClickListener { startRuntime() } })
-        header.addView(miniButton(this, "⚙").apply { setOnClickListener { openSettings() } })
+        header.addView(buttons)
 
         val content = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
@@ -166,6 +173,11 @@ class MainActivity : Activity() {
 
     private fun openSettings() {
         startActivityForResult(Intent(this, SettingsActivity::class.java), REQ_SETTINGS)
+    }
+
+    fun requestScreenCapture() {
+        val mpm = getSystemService(MediaProjectionManager::class.java)
+        startActivityForResult(mpm.createScreenCaptureIntent(), REQ_SCREEN)
     }
 
     /** Injects Basic auth into WebUI fetch/XHR so no Pair/Connect prompt is needed. */
@@ -339,6 +351,15 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_SCREEN && resultCode == RESULT_OK && data != null) {
+            val i = Intent(this, ScreenControlService::class.java).apply {
+                putExtra("result_code", resultCode)
+                putExtra("data", data)
+            }
+            ContextCompat.startForegroundService(this, i)
+            Toast.makeText(this, "Tangkap layar aktif (127.0.0.1:4101/latest.jpg)", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (requestCode == REQ_SETTINGS && resultCode == RESULT_OK) {
             RuntimeManager.stopServer()
             startRuntime()
@@ -518,5 +539,6 @@ class MainActivity : Activity() {
         private const val REQ_FILE = 7001
         private const val REQ_NOTIF = 7002
         private const val REQ_SETTINGS = 7003
+        private const val REQ_SCREEN = 7004
     }
 }

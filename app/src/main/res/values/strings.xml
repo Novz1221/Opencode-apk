@@ -6,4 +6,6 @@
     <string name="channel_monitor_desc">Status pemantauan saat server OpenCode berjalan</string>
     <string name="channel_done_name">Tugas OpenCode selesai</string>
     <string name="channel_done_desc">Notifikasi saat OpenCode selesai mengerjakan tugas</string>
+    <string name="accessibility_label">OpenCode Accessibility</string>
+    <string name="accessibility_desc">Layanan aksesibilitas opsional untuk OpenCode APK. Aktifkan hanya jika diperlukan; memberikan akses baca &amp; gestur layar ke aplikasi ini.</string>
 </resources>

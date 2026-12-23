@@ -149,9 +149,34 @@ class SettingsActivity : Activity() {
             gravity = Gravity.START
         }
         toolsRow.addView(compact(this, "Tes Koneksi").apply { setOnClickListener { testConnection() } })
-        toolsRow.addView(compact(this, "📁 Akses Storage").apply { setOnClickListener { requestStorageAccess() } })
+        toolsRow.addView(compact(this, "📁 Storage").apply { setOnClickListener { requestStorageAccess() } })
         root.addView(toolsRow)
-        root.addView(note("Status storage: " + if (hasStorageAccess()) "aktif ✓ (bisa baca/tulis /sdcard)" else "belum aktif — ketuk 📁 Akses Storage untuk mengizinkan OpenCode membaca folder HP"))
+
+        val accessRow1 = row(this).apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(this@SettingsActivity, 8) }
+            gravity = Gravity.START
+        }
+        accessRow1.addView(compact(this, "♿ Aksesibilitas").apply {
+            setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        })
+        accessRow1.addView(compact(this, "🖥 Tangkap Layar").apply {
+            setOnClickListener {
+                val mpm = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+                startActivityForResult(mpm.createScreenCaptureIntent(), REQ_SCREEN)
+            }
+        })
+        root.addView(accessRow1)
+
+        val accessRow2 = row(this).apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(this@SettingsActivity, 8) }
+            gravity = Gravity.START
+        }
+        accessRow2.addView(compact(this, "⚙ Izin Khusus").apply { setOnClickListener { openSpecialSettings() } })
+        accessRow2.addView(compact(this, "🎥 Media").apply { setOnClickListener { requestMediaPermissions() } })
+        root.addView(accessRow2)
+
+        root.addView(note("Status: Storage ${if (hasStorageAccess()) "✓" else "✗"} · Accessibility ${if (OpenCodeAccessibilityService.isEnabled(this)) "✓" else "✗"} · Overlay ${if (android.provider.Settings.canDrawOverlays(this)) "✓" else "✗"}"))
+        root.addView(note("Tangkap layar realtime: /sdcard tidak dipakai, frame JPEG ada di filesDir/screen/latest.jpg & http://127.0.0.1:4101/latest.jpg. Kontrol gestur butuh Accessibility aktif (/control?tap=x,y, /ui.xml)."))
 
         scroll.addView(root)
         setContentView(scroll)
@@ -236,6 +261,46 @@ class SettingsActivity : Activity() {
         }
     }
 
+    private fun openSpecialSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
+                startActivity(Intent(
+                    android.provider.Settings.ACTION_MANAGE_SPECIAL_APP_SETTINGS,
+                    android.net.Uri.parse("package:$packageName")
+                ))
+                return
+            } catch (_: Exception) {}
+        }
+        startActivity(Intent(
+            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.parse("package:$packageName")
+        ))
+    }
+
+    private fun requestMediaPermissions() {
+        val perms = mutableListOf<String>(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            perms += listOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_AUDIO
+            )
+        }
+        requestPermissions(perms.toTypedArray(), REQ_MEDIA)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_SCREEN && resultCode == RESULT_OK && data != null) {
+            val i = Intent(this, ScreenControlService::class.java).apply {
+                putExtra("result_code", resultCode)
+                putExtra("data", data)
+            }
+            androidx.core.content.ContextCompat.startForegroundService(this, i)
+            statusText.text = "Tangkap layar aktif ✓ (127.0.0.1:4101)"
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         statusText.text = if (hasStorageAccess()) "Storage: aktif ✓" else "Storage: belum diizinkan"
@@ -267,5 +332,7 @@ class SettingsActivity : Activity() {
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
         const val REQ_NOTIF = 7101
         const val REQ_STORAGE = 7102
+        const val REQ_MEDIA = 7103
+        const val REQ_SCREEN = 7104
     }
 }
