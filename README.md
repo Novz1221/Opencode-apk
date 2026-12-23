@@ -35,16 +35,18 @@ Workflow `.github/workflows/build.yml` berjalan pada `push` ke `main` atau **Act
 3. Build `assembleRelease` (`extractNativeLibs=true`) dengan keystore sementara.
 4. Upload APK ke **Pixeldrain** memakai GitHub Secret `PIXELDRAIN_API_KEY`, tampilkan tautan di *Actions run summary*, dan lampirkan sebagai artifact.
 
-### Build terbaru (v2.2.3)
+### Build terbaru (v2.3.0 — mini-Termux + pkg install)
 
-- **Pixeldrain:** https://pixeldrain.com/u/qkUU1sCs
-- **Unduh langsung:** https://pixeldrain.com/api/file/qkUU1sCs
-- **File:** `Opencode-apk-v2.2.3.apk` (~113 MB)
-- **SHA-256:** `9c1349424fe890a14180b429a3d2fe923383982fef381f7d06ec1bba49bfffa9`
+- **Pixeldrain:** https://pixeldrain.com/u/e3C45cMJ
+- **Unduh langsung:** https://pixeldrain.com/api/file/e3C45cMJ
+- **File:** `Opencode-apk-v2.3.0.apk` (~113 MB)
+- **SHA-256:** `ecbe13a7260d5b4947e5f3cdbca94f214ce13d0e020f241a26abae92537a2d2f`
 
-Fitur v2.2.x: auto-auth WebUI tanpa Pair, tombol ⌨ Keyboard & 📋 Tempel, header tipis, tombol **📁 Akses Storage** di ⚙ (baca/tulis `/sdcard`).
+Fitur v2.3.x:
+- **🐚 Terminal + `pkg install`**: unduh & pasang paket `.deb` dari repo Termux (`git`, `ripgrep`, `gh`, `curl`, dll) memakai `libbusybox.so`, lalu jalankan langsung (mis. `git status`, `gh auth login`) dengan `PREFIX`/`PATH` seperti Termux (`targetSdk 28` agar binary hasil install bisa dieksekusi).
+- Auto-auth WebUI tanpa Pair, header tipis, tombol ⌨ Keyboard, 📋 Tempel, 🖥 Tangkap Layar realtime (`127.0.0.1:4101/latest.jpg` + `/control?tap=x,y` lewat Accessibility), 📁 Akses Storage, ♿ Aksesibilitas, dan izin lengkap.
 
-Riwayat: v2.2.0 https://pixeldrain.com/u/fMUZuFMK · v2.1.7 https://pixeldrain.com/u/ZhHYAknh
+Riwayat: v2.2.4 https://pixeldrain.com/u/rCYefufW · v2.2.0 https://pixeldrain.com/u/fMUZuFMK
 
 ## Lisensi
 
