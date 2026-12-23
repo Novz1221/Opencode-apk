@@ -27,7 +27,7 @@ object RuntimeManager {
 
     private fun runtimeDir(ctx: Context) = File(ctx.filesDir, "runtime")
     private fun root(ctx: Context) = File(ctx.filesDir, "opencode")
-    private fun home(ctx: Context) = File(ctx.filesDir, "home")
+    fun home(ctx: Context) = File(ctx.filesDir, "home")
 
     /** Bun is packaged as libbun.so in nativeLibraryDir so Android allows execve(). */
     fun bunPath(ctx: Context) = File(ctx.applicationInfo.nativeLibraryDir, "libbun.so")
