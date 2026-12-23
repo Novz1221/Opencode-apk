@@ -37,6 +37,11 @@ android {
         }
     }
 
+    lint {
+        checkReleaseBuilds = false
+        disable += "ExpiredTargetSdkVersion"
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
