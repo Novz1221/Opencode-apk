@@ -266,7 +266,7 @@ class SettingsActivity : Activity() {
         adbRow.addView(compact(this, "🔌 ADB / Shizuku").apply { setOnClickListener { setupShizuku() } })
         adbRow.addView(compact(this, "Izin Overlay+Mic").apply { setOnClickListener { requestOverlayMic() } })
         root.addView(adbRow)
-        root.addView(note("Shizuku: ${if (ShellBridge.isGranted()) "aktif ✓ (shell ADB)" else "belum aktif"} · Overlay: ${if (android.provider.Settings.canDrawOverlays(this)) "✓" else "✗"}"))
+        root.addView(note(ShellBridge.statusText(this) + " · Overlay: ${if (android.provider.Settings.canDrawOverlays(this)) "✓" else "✗"}"))
 
         root.addView(note("Status: Storage ${if (hasStorageAccess()) "✓" else "✗"} · Accessibility ${if (OpenCodeAccessibilityService.isEnabled(this)) "✓" else "✗"} · Overlay ${if (android.provider.Settings.canDrawOverlays(this)) "✓" else "✗"}"))
         root.addView(note("Tangkap layar realtime: /sdcard tidak dipakai, frame JPEG ada di filesDir/screen/latest.jpg & http://127.0.0.1:4101/latest.jpg. Kontrol gestur butuh Accessibility aktif (/control?tap=x,y, /ui.xml)."))
@@ -341,8 +341,19 @@ class SettingsActivity : Activity() {
             return
         }
         if (ShellBridge.binderAlive()) {
-            ShellBridge.requestPermission(REQ_SHIZUKU)
-            statusText.text = "Menunggu izin Shizuku…"
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Izin Shizuku")
+                .setMessage("Shizuku sudah Running, tapi aplikasi ini belum diizinkan. Pilih Minta Izin atau buka Shizuku → Aplikasi → izinkan OpenCode APK.")
+                .setPositiveButton("Minta Izin") { _, _ ->
+                    ShellBridge.requestPermission(REQ_SHIZUKU)
+                    statusText.text = "Menunggu izin Shizuku…"
+                }
+                .setNeutralButton("Buka Shizuku") { _, _ ->
+                    val i = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+                    if (i != null) startActivity(i)
+                }
+                .setNegativeButton("Tutup", null)
+                .show()
             return
         }
         try {

@@ -25,6 +25,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import com.novz1221.opencodeapk.Prefs.externalMode
+import com.novz1221.opencodeapk.Prefs.serverPassword
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -145,7 +147,15 @@ class FloatingMicService : Service() {
                 override fun onEndOfSpeech() { listening = false }
                 override fun onError(error: Int) {
                     listening = false
-                    setStatus("Mic error $error", persistent = false)
+                    val msg = when (error) {
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                            "SpeechRecognizer butuh internet (Google)"
+                        SpeechRecognizer.ERROR_AUDIO -> "Gagal akses mic"
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Izin RECORD_AUDIO belum aktif"
+                        else -> "Mic error $error"
+                    }
+                    setStatus(msg, persistent = false)
+                    Toast.makeText(this@FloatingMicService, msg, Toast.LENGTH_SHORT).show()
                 }
                 override fun onResults(results: android.os.Bundle?) {
                     listening = false
@@ -244,19 +254,35 @@ class FloatingMicService : Service() {
             }
             return
         }
-        // Default: send to OpenCode chat
-        setStatus("Terkirim: ${text.take(80)}")
+        // Default: send to OpenCode chat (auto-start bundled server if needed)
+        setStatus("Terdeteksi: ${text.take(80)}")
+        runOnUiThread {
+            Toast.makeText(this, "Terdeteksi: ${text.take(100)}", Toast.LENGTH_SHORT).show()
+        }
         io.execute {
             try {
+                ensureServer(ctx = this)
                 val sessionId = OpenCodeClient.listSessions(this).firstOrNull()?.id
                     ?: OpenCodeClient.createSession(this).id
                 OpenCodeClient.sendPrompt(this, sessionId, text)
+                setStatus("✓ Terkirim ke OpenCode", persistent = false)
                 Notifications.notifyDone(this, "Perintah suara terkirim", text.take(160))
             } catch (e: Exception) {
-                setStatus("Gagal kirim ke OpenCode: ${e.message?.take(60)}")
-                Toast.makeText(this, "OpenCode tidak terhubung", Toast.LENGTH_SHORT).show()
+                val err = "Gagal kirim ke OpenCode: ${e.message?.take(100)}"
+                setStatus(err, persistent = false)
+                runOnUiThread { Toast.makeText(this, err, Toast.LENGTH_LONG).show() }
+                Notifications.notifyDone(this, "Mic gagal mengirim", err)
             }
         }
+    }
+
+    private fun ensureServer(ctx: android.content.Context) {
+        if (Prefs.externalMode) return
+        if (OcNative.isServerOnline(ctx)) return
+        RuntimeManager.prepare(ctx) {}
+        RuntimeManager.applySettings(ctx)
+        val pass = RuntimeManager.startServer(ctx) {}
+        if (!pass.isNullOrBlank()) Prefs.serverPassword = pass
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
