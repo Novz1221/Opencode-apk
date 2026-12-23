@@ -35,12 +35,12 @@ Workflow `.github/workflows/build.yml` berjalan pada `push` ke `main` atau **Act
 3. Build `assembleRelease` (`extractNativeLibs=true`) dengan keystore sementara.
 4. Upload APK ke **Pixeldrain** memakai GitHub Secret `PIXELDRAIN_API_KEY`, tampilkan tautan di *Actions run summary*, dan lampirkan sebagai artifact.
 
-### Build terbaru (v2.4.0 — pkg install stabil)
+### Build terbaru (v2.4.1 — pkg install stabil)
 
-- **Pixeldrain:** https://pixeldrain.com/u/isXNpVwP
-- **Unduh langsung:** https://pixeldrain.com/api/file/isXNpVwP
-- **File:** `Opencode-apk-v2.4.0.apk` (~114 MB, `xz`/`liblzma` + parser `ar` & `tar` langsung, tanpa busybox)
-- **SHA-256:** `40b11e5bacb2499b3e65cf91538322212d56ee4eb46604017fc0add88282b6ad`
+- **Pixeldrain:** https://pixeldrain.com/u/nRioSiQe
+- **Unduh langsung:** https://pixeldrain.com/api/file/nRioSiQe
+- **File:** `Opencode-apk-v2.4.1.apk` (~114 MB, `xz`/`liblzma` + alias SONAME `liblzma.so.5`, parser `ar` & `tar` langsung)
+- **SHA-256:** `803c3dc3cf5d92264f2984e30a052b9655aa9a8e12713344cf608b3d1e3c6ca7`
 
 Fitur v2.3.x:
 - **🐚 Terminal + `pkg install`**: unduh & pasang paket `.deb` dari repo Termux (`git`, `ripgrep`, `gh`, `curl`, dll) memakai `libbusybox.so`, lalu jalankan langsung (mis. `git status`, `gh auth login`) dengan `PREFIX`/`PATH` seperti Termux (`targetSdk 28` agar binary hasil install bisa dieksekusi).
